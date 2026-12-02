@@ -300,7 +300,7 @@ Verification Audits:
   Concept-Terminology Residue: PASS | WARN ({count} surviving terms in {files})
 
 Overall: PASS | HALT
-{if HALT: specific file, count, and recovery instruction}
+{if HALT: the run ID, the specific file, count, and recovery instruction}
 {if WARN on Audit 7: list of surviving terms for manual review}
 ```
 

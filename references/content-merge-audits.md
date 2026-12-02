@@ -57,6 +57,7 @@ of a different section. Inspect the merge output — typically the lost content
 was replaced by a verbatim copy of an earlier or later section.
 {endif}
 
+Run: {run_id}
 Recovery: the operation's, in adapter-lifecycle.md § Halts and their recoveries
 (on /sdlc-initialize, after the fix, re-dispatch the transformer on {path}).
 If it reoccurs, the merge implementation has a section-alignment bug — file a plugin issue
@@ -114,6 +115,7 @@ This is project-specific content that sdlc-migrate preserved but the transformer
 silently dropped. The transformer's Step 2a extraction failed to capture this block,
 or Step 3 re-injection failed to place it.
 
+Run: {run_id}
 Recovery: the operation's, in adapter-lifecycle.md § Halts and their recoveries
 (on /sdlc-initialize, after the fix, re-dispatch the transformer on {path}).
 ```
@@ -162,6 +164,7 @@ Legitimate removals (heading removed upstream, acceptable):
 - § {removed heading}: memory_search(...)
 
 This migration would break Neuroloom knowledge retrieval. Aborting.
+Run: {run_id}
 Recovery: the operation's, in adapter-lifecycle.md § Halts and their recoveries, after
 updating Pattern Mapping rules in the plugin (or reporting a bug if the preservation
 gate missed content it should have kept).
@@ -276,6 +279,7 @@ Resolution options:
    manifest's "agent_unresolved_accepted" list (also new field). The audit
    will surface it as a warning instead of halting.
 
+Run: {run_id}
 Recovery: the operation's, in adapter-lifecycle.md § Halts and their recoveries
 ```
 
@@ -399,6 +403,7 @@ untransformed z-sdlc canonical phrasing. Likely cause:
   (concept-terminology residue) OR Pass 1 has a coverage gap for the
   specific phrasing form (path residue not in Pattern Mapping table).
 
+Run: {run_id}
 Recovery: the operation's, in adapter-lifecycle.md § Halts and their recoveries
 File a plugin bug with run_id <run_id> and the residue details above.
 ```
@@ -482,7 +487,8 @@ files.
 Recovery:
 1. Follow migrate's recovery in adapter-lifecycle.md § Halts and their recoveries
 2. File a plugin bug with this run_id: {run_id}
-3. Re-run /sdlc-migrate after the executor is fixed
+3. Re-run as adapter-lifecycle.md § Halts and their recoveries, Migrate recovery step 5 says, after the executor is fixed
+   (a bundle-only run, or a migration that was installing bundles CD named: those bundles by name)
 ```
 
 Report every mismatch in the migration report.

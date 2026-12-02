@@ -1366,6 +1366,16 @@ class TestSdlcRootIsOpsSdlc:
         port = (_ROOT / "skills" / "sdlc-port" / "SKILL.md").read_text()
         assert "preflight.md` check 0" in port
 
+    # By default git C-quotes a path with a non-ASCII letter, a tab, a double quote or a backslash, so a `while read` over plain `ls-files`
+    # output tests the quoted string and misses the file. z-sdlc 3.1.0 fixed its own copy of this check.
+    def test_the_root_check_lists_paths_unquoted(self) -> None:
+        check0 = next(ln for ln in (_ROOT / "references" / "preflight.md").read_text().splitlines() if ln.startswith("| 0 |"))
+        assert "`git ls-files -z --cached --others --exclude-standard -- .claude/sdlc`" in check0
+        assert "`while IFS= read -r -d '' p`" in check0
+        # `test -e` follows a symlink, so a tracked dangling link under .claude/sdlc/ would be dropped and the root would pass.
+        assert '`test -e "$p"`, or `test -L "$p"` for a symlink' in check0
+        assert "outside a git repository, `test -e .claude/sdlc`, or `test -L .claude/sdlc` for a dangling link;" in check0
+
 
 class TestPortBugFixes070:
     """Bugs found while moving the root, fixed in 0.7.0. Each test pins one."""
@@ -1648,32 +1658,40 @@ class TestPortBugFixes070:
 
     def test_no_migrate_recovery_restores_a_file_without_saving_first(self) -> None:
         # A per-file `git checkout` skips the save and throws away uncommitted edits in that file.
+        lines = (_ROOT / "references" / "adapter-lifecycle.md").read_text().splitlines()
+        recovery_span = (next(i for i, ln in enumerate(lines, 1) if ln.startswith("**Migrate recovery.**")),
+                         next(i for i, ln in enumerate(lines, 1) if ln.startswith("**The manifest snapshot (migrate).**")))
         for path in _text_files():
             if path.name in (Path(__file__).name, "CHANGELOG.md"):
                 continue
             text = path.read_text()
             for n, line in enumerate(text.splitlines(), 1):
-                # The table's own clean-run restore comes after its save step.
-                if "**Save, then undo only a clean run, then re-run.**" in line:
+                # Migrate recovery's undo (step 4) comes after its save (step 2); the order is pinned below.
+                if path.name == "adapter-lifecycle.md" and line.startswith("4. **Undo.**") and recovery_span[0] < n < recovery_span[1]:
                     continue
                 if re.search(r"git checkout -- [{<]", line) and "migrat" in line.lower():
                     raise AssertionError(f"{path.relative_to(_ROOT)}:{n}: {line.strip()[:120]}")
         lifecycle = (_ROOT / "references" / "adapter-lifecycle.md").read_text()
+        recovery = lifecycle.split("**Migrate recovery.**", 1)[1].split("**The manifest snapshot (migrate).**", 1)[0]
+        assert recovery.index("2. **Save everything first**") < recovery.index("4. **Undo.**")
         # .git is a file in a worktree or submodule; --git-path finds the real git directory.
         assert "`$(git rev-parse --git-path sdlc-undo)/<timestamp>/`" in lifecycle and "Git overrules a yes" in lifecycle
         assert "If any save step fails, undo nothing" in lifecycle
-        assert "put it back alone from the run's **manifest snapshot**" in lifecycle
+        # A staged manifest is unstaged first: the index would keep the run's version for the next commit.
+        assert "put it back alone. First, if it is staged" in lifecycle
+        assert "Then put it back from the run's **manifest snapshot**" in lifecycle
         assert "**The manifest snapshot (migrate).**" in lifecycle
 
-    def test_both_first_steps_take_the_manifest_snapshot(self) -> None:
+    def test_each_first_phase_takes_the_manifest_snapshot(self) -> None:
         # The snapshot is the only way back for an untracked manifest or uncommitted keys after §4.5;
         # described only in a preamble, an executor following the steps could skip it.
         lifecycle = (_ROOT / "references" / "adapter-lifecycle.md").read_text()
         ku = lifecycle.split("## knowledge-update", 1)[1].split("## post-file-write", 1)[0]
         pfw = lifecycle.split("## post-file-write", 1)[1].split("### Dispatch", 1)[0]
-        for step in (ku, pfw):
+        post_op = lifecycle.split("## post-operation", 1)[1].split("### Failure handling", 1)[0]
+        for step in (ku, pfw, post_op):
             assert "**the manifest snapshot** (top of this file) if no earlier phase of this run did" in step
-        assert "A failed copy halts the phase before any write." in lifecycle
+        assert "A failed copy halts `post-file-write` and `knowledge-update` before any write" in lifecycle
         # sdlc-ingest carries its report, which the transformer's ingest needs.
         assert "- report: [only in `sdlc-ingest`'s section: its INGESTION REPORT" in lifecycle
         assert "- `report` (transform mode, `sdlc-ingest` only)" in (_ROOT / "agents" / "neuroloom-transformer.md").read_text()
@@ -1902,7 +1920,7 @@ class TestPortBugFixes070:
         assert "a headless run ends with status `failed`" in lifecycle
         for name in ("adapter.json", ".claude-plugin/plugin.json"):
             data = json.loads((_ROOT / name).read_text())
-            assert data["supported_zsdlc_version"] == "3.0.0", name
+            assert data["supported_zsdlc_version"] == "3.1.0", name
         # z-sdlc reads the zsdlc keys; the pre-rename ones are gone (CD, 2026-11-25).
         adapter = json.loads((_ROOT / "adapter.json").read_text())
         assert not [k for k in adapter if "ccsdlc" in k], adapter
@@ -2170,7 +2188,7 @@ class TestSleevedPostOperationGaps072:
         lifecycle = _flat((_ROOT / "references" / "adapter-lifecycle.md").read_text())
         para = lifecycle.split("**No agent-context-map: skip `sdlc-migrate` §3.3 and §4.1's map check.**", 1)
         assert len(para) == 2
-        assert "`All agent-context-map paths resolve: n/a (no map: Neuroloom holds the knowledge layer)`" in para[1][:1500]
+        assert "`All agent-context-map paths resolve: n/a (no map: the adapter holds the knowledge layer)`" in para[1][:1500]
 
     # F2 (sleeved-4b, 2026-11-26): z-sdlc §3.3 says "The adapter's handler doc says what stands in
     # for it", and this paragraph said only that agents use memory_search.
@@ -3101,9 +3119,9 @@ class TestSleevedUpgradeGaps073:
     def test_knowledge_update_writes_the_paths_updated_report_line_as_na(self) -> None:
         lifecycle = _flat(_lifecycle())
         para = lifecycle.split("**No agent-context-map: skip `sdlc-migrate` §3.3 and §4.1's map check.**", 1)[1].split("### Procedure", 1)[0]
-        assert "`Agent-context-map paths updated: n/a (no map: Neuroloom holds the knowledge layer)`" in para
+        assert "`Agent-context-map paths updated: n/a (no map: the adapter holds the knowledge layer)`" in para
         # :1146 is §3.3's output too, though it says only "context-map" and so is on no map-line list.
-        assert "`New agent roles added to context-map: n/a (no map: Neuroloom holds the knowledge layer)`" in para
+        assert "`New agent roles added to context-map: n/a (no map: the adapter holds the knowledge layer)`" in para
 
     # Gap 2: compliance-methodology.md's 6b table and 6k.1 exclusion list had no row, so a transform from
     # upstream left the file-mode text, and Check 2 called 6k.1's map line a REGRESSION.
@@ -3245,7 +3263,8 @@ class TestSleevedUpgradeGaps073:
         second = step4.split("Second, the lines that act on the map only when it is on disk", 1)[1].split("Third,", 1)[0]
         assert "`> - Agent-context-map paths all resolve`" not in second
         assert "`> - Agent-context-map paths all resolve`" in step4
-        assert ("in the prompt to the compliance auditor: it asks for the check whether or not a map is on disk, and with none "
+        assert ("in the prompt to the compliance auditor: from z-sdlc 3.1.0 it says itself that it is n/a when the knowledge "
+                "layer is the adapter's, and an older copy asks for the check whether or not a map is on disk, so with none "
                 "the migration's dispatch tells the auditor so, and it reports the bullet as n/a") in step4
         para = _flat(_lifecycle()).split("**No agent-context-map: skip `sdlc-migrate` §3.3 and §4.1's map check.**", 1)[1].split("### Procedure", 1)[0]
         assert "§4.4 dispatch tells the compliance auditor that no map exists" in para

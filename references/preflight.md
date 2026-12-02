@@ -12,7 +12,7 @@ Pre-flight checks for `/sdlc-initialize` and `/sdlc-migrate`. z-sdlc runs those 
 
 | # | Check | Tool / Mechanism | Pass Condition | Failure Response |
 |---|-------|-----------------|----------------|------------------|
-| 0 | SDLC root is `ops/sdlc` (run first) | `git ls-files --cached --others --exclude-standard -- .claude/sdlc`, keeping only the paths that exist on disk (a plain `mv` leaves the old paths in the index until it is staged); outside a git repository, `test -e .claude/sdlc`; read `sdlc_root` from `.sdlc-manifest.json` if the file exists; upstream's `[sdlc-root]` once it has chosen one | No path is left; `sdlc_root` is `ops/sdlc` or not set; no key of the manifest's `installed_files` or `declined_files`, and no target path (value) in `bundle_fragments`, starts with `.claude/sdlc/`; and `[sdlc-root]` is `ops/sdlc` | See Failure 0 below |
+| 0 | SDLC root is `ops/sdlc` (run first) | `git ls-files -z --cached --others --exclude-standard -- .claude/sdlc`, keeping only the paths that exist on disk (`test -e "$p"`, or `test -L "$p"` for a symlink, since `test -e` follows one and drops a dangling link; a plain `mv` leaves the old paths in the index until it is staged), read with `while IFS= read -r -d '' p` (`-z` gives each path unquoted: by default git quotes a path with a non-ASCII letter, a tab, a double quote or a backslash, and `test -e` then misses it); outside a git repository, `test -e .claude/sdlc`, or `test -L .claude/sdlc` for a dangling link; read `sdlc_root` from `.sdlc-manifest.json` if the file exists; upstream's `[sdlc-root]` once it has chosen one | No path is left; `sdlc_root` is `ops/sdlc` or not set; no key of the manifest's `installed_files` or `declined_files`, and no target path (value) in `bundle_fragments`, starts with `.claude/sdlc/`; and `[sdlc-root]` is `ops/sdlc` | See Failure 0 below |
 | 1 | Neuroloom API reachable + authed | `sdlc_get_version` MCP call | Returns a version string (e.g., `"v1.2.3"`) | See Failure 1 below |
 | 2 | GitHub reachable + not rate-limited | `gh api rate_limit` | `remaining > 50` (enough for fetches) | See Failure 2 below |
 | 3 | Required MCP tools available | Attempt `ToolSearch` or tool listing | All resolve: `sdlc_seed_from_file` (stdio) or `sdlc_seed_get_upload_url` (HTTP), `document_ingest_batch`, `memory_search`, `memory_store`, `memory_update`, `memory_get_index`, `memory_get_detail`, `update_document_source_archive`, `sdlc_get_version` | See Failure 3 below |
@@ -67,7 +67,7 @@ adapter-lifecycle.md § Halts and their recoveries before anything else: a
 migration saves every change first and undoes only a run that began on a
 clean tree; an initialize keeps its writes. Don't restore whole directories at any point:
 that would also undo the move.
-Then, before re-running:
+Then, before re-running (a migration: adapter-lifecycle.md § Halts and their recoveries, Migrate recovery step 5):
   1. Move the contents of .claude/sdlc/ into ops/sdlc/ with git mv
      (or stage the move), so the old paths leave the index.
   2. In .sdlc-manifest.json, set "sdlc_root": "ops/sdlc", re-key every

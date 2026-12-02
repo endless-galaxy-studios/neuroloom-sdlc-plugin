@@ -47,7 +47,7 @@ _TAG = "v" + json.loads((_ROOT / "adapter.json").read_text())["supported_zsdlc_v
 # or write a knowledge file or the provenance log, then update the hash here.
 FILE_PRESENCE = [
     ("skills/sdlc-migrate/SKILL.md", "**The knowledge layer is the adapter's** when", "ab2e65853bd8f547"),
-    ("skills/sdlc-migrate/SKILL.md", "- **Every other file there**", "7a66e2f00e6c5cfb"),
+    ("skills/sdlc-migrate/SKILL.md", "- **Every other file there**", "db31ba90800212f9"),
     ("skills/sdlc-migrate/SKILL.md", "- **In a full migration** (no `source_version`)", "b3a80e3fd33f2b1a"),
     (
         "skills/sdlc-migrate/SKILL.md",
@@ -56,8 +56,8 @@ FILE_PRESENCE = [
         "dc683191995b1af2",
     ),
     ("skills/sdlc-migrate/SKILL.md", "> - Dimension 7 (Migration Integrity):", "d71082a21a5985c7"),
-    ("agents/sdlc-compliance-auditor.md", "7. **Migration integrity**", "93c7727e98744f07"),
-    ("skills/sdlc-audit/references/compliance-methodology.md", "- **7b. File completeness:**", "dae3afd2e1fa8915"),
+    ("agents/sdlc-compliance-auditor.md", "7. **Migration integrity**", "8c597222a9e41781"),
+    ("skills/sdlc-audit/references/compliance-methodology.md", "- **7b. File completeness:**", "c03a27c2cd083531"),
     ("process/adapter-lifecycle-protocol.md", "**The knowledge layer is the adapter's** when", "5f7482086b25da3f"),
 ]
 
@@ -185,6 +185,8 @@ class TestContract0026FilePresenceLines:
                     continue
                 if _is_presence_line(release, rel, n):
                     continue
+                if rel == _MIGRATE and any(line.strip().startswith(o) for o, _h in MAP_LINES_KEPT):
+                    continue  # Check 6 step 4 keeps it verbatim and TestAgentContextMapLines pins its text
                 if rel.startswith(lint._BARE_EXEMPT_FILES):
                     continue  # row 4: the changelog and its archive are exempt from every scan
                 if rel.startswith(exempt_files) and "provenance_log" not in line:
@@ -527,16 +529,16 @@ MAP_LINES_KEPT = [
     ("- `knowledge/**/*.yaml` the project doesn't have yet", "387f9b76a669a1b6"),
     ("3. For each moved/renamed file:", "65e6e64c70b8df7d"),
     ("# Verify all agent-context-map paths resolve", "b3f7333095ff1e66"),
-    ("- All agent-context-map paths resolve:", "fa7e1171415c2e60"),
+    ("- All agent-context-map paths resolve:", "a8d5c9d1bd859bf3"),
     # 0.7.3: the lines that capitalise the name, which the case-sensitive scans never saw.
     ("### 3.3 Update Agent-Context-Map (if needed)", "d49ebc51f87ba4ec"),
-    ("> - Agent-context-map paths all resolve", "14203e27bbec3ced"),
-    ("- Agent-context-map paths updated:", "78462cbcb14a039c"),
+    ("> - Agent-context-map paths all resolve", "1a928ad5d9b3148b"),
+    ("- Agent-context-map paths updated:", "9c49908a5b6a761e"),
     ("- Agent-context-map agent names and project-specific mappings", "7a0e19ed78d5fa68"),
 ]
 # §3.3's output in the report, which says "context-map" only and so is on no map-line list; the
 # knowledge-update handler has it written as n/a when no map is on disk.
-_NEW_ROLES_LINE = ("- New agent roles added to context-map: N [list roles]", "d93fe23126805e72")
+_NEW_ROLES_LINE = ("- New agent roles added to context-map: N [list roles]", "a3928112c323287b")
 _LOOP_LINE = ("for path in $(grep -E '^\\s+- ' [sdlc-root]/knowledge/agent-context-map.yaml", "20c506f437718dc8")
 _MAP_ADAPTER_SKIP = ("**Adapter delegation:** If the adapter declares a `knowledge-update` phase and the project has no `agent-context-map.yaml`", "c8eb53d09c7e63bc")
 _RECOVERY_LINE = "3. Manually re-apply project customizations from the backup"
@@ -578,7 +580,11 @@ class TestAgentContextMapLines:
                 continue
             assert _sha(line) == entry[1], f"sdlc-migrate:{n} changed upstream ({_sha(line)}): re-review it"
         assert not unlisted, f"sdlc-migrate lines naming the map on neither list: {unlisted}"
-        assert {817, 1019, 1151, 1179} <= scanned, "the scan no longer sees the lines that capitalise the name"
+        # The scan above must ignore case: four lines capitalise the name, and each must still be listed or in §3.3.
+        capitalised = {n for n, line in enumerate(lines, start=1) if any(m != m.lower() for m in re.findall(r"(?i)agent-context-map", line))}
+        uncovered = [n for n in capitalised if n not in kept and n not in rewritten and not start <= n < end]
+        assert capitalised and not uncovered, f"lines that capitalise the map's name, unlisted: {uncovered or 'none found'}"
+        assert capitalised <= scanned, "the scan must ignore case, or it skips the capitalised lines' hash pins"
 
     def test_no_other_file_of_sdlc_migrate_names_the_map_unlisted(self, release: Path) -> None:
         listed = {"skills/sdlc-migrate/references/recovery-procedures.md": [(_RECOVERY_LINE, _RECOVERY_SHA)]}
@@ -608,12 +614,360 @@ class TestAgentContextMapLines:
         n, line = _one_line(release, _MIGRATE, _NEW_ROLES_LINE[0])
         assert _sha(line) == _NEW_ROLES_LINE[1], f"sdlc-migrate:{n} changed upstream ({_sha(line)}): re-review knowledge-update's n/a line"
         lifecycle = " ".join((_ROOT / "references" / "adapter-lifecycle.md").read_text().split())
-        assert "`New agent roles added to context-map: n/a (no map: Neuroloom holds the knowledge layer)`" in lifecycle
+        assert "`New agent roles added to context-map: n/a (no map: the adapter holds the knowledge layer)`" in lifecycle
 
     def test_the_rules_rewrite_the_two_wiring_lines(self) -> None:
         rules = lint._rules()
         for opening, _h in MAP_LINES_REWRITTEN:
             assert opening in rules, opening
+
+
+def _lifecycle_flat() -> str:
+    return _flat_text((_ROOT / "references" / "adapter-lifecycle.md").read_text())
+
+
+def _step_11() -> str:
+    return _lifecycle_flat().split("11. **Take the copies Neuroloom holds**", 1)[1].split("## post-file-write", 1)[0]
+
+
+def _migrate_recovery() -> str:
+    return _lifecycle_flat().split("**Migrate recovery.**", 1)[1].split("**The manifest snapshot (migrate).**", 1)[0]
+
+
+def _plain(text: str) -> str:
+    return _flat_text(text).replace("**", "")
+
+
+def _check(audit: str, n: str) -> str:
+    return audit.split(f"### Check {n} ", 1)[1].split("\n### ", 1)[0]
+
+
+class TestZsdlc310Behaviour:
+    """z-sdlc 3.1.0 changed behaviour the handler acts on that no line pin above covers: what a migration's audit
+    counts as taken, bundle-only runs (a debut after a migration, or a bundle asked for by name), kept knowledge
+    YAMLs, and §4.1's own adapter line. Each test reads upstream's text at the supported tag first, so it fails
+    again, with the cause in view, if upstream rewords the behaviour away."""
+
+    def test_step_11_hands_the_files_it_took_to_the_migrations_audit(self, release: Path) -> None:
+        # Migrate's test for a file the adapter took leaves out one upstream added since source_version, and from
+        # 3.1.0 7b judges a migration's audit by the list migrate passes alone. Step 11 also takes the files §2.1
+        # copied because upstream added them, so without its list the audit reports them missing. The list goes
+        # through the transaction log, as the run's decisions do, so it survives until §4.4.
+        migrate = _flat_text((release / _MIGRATE).read_text())
+        assert "was in upstream's `source_files` at `source_version` (so not one upstream added since)" in migrate
+        assert "pass their paths: [files the adapter took]" in migrate
+        methodology = _flat_text((release / "skills/sdlc-audit/references/compliance-methodology.md").read_text())
+        assert "it uses the list of files the adapter took that the migration passes instead: any other file off disk is missing" in methodology
+        step11 = _step_11()
+        assert "Log each file this step takes as a `knowledge_file_taken` event" in step11
+        assert "add the `file` of every `knowledge_file_taken` event this run logged to the auditor prompt's `[files the adapter took]`" in step11
+
+    def test_each_run_records_its_kind_beside_its_snapshot(self, release: Path) -> None:
+        # z-sdlc's own test for a bundle-only run is source_version already at the target when the run starts. The
+        # run's manifest snapshot holds the manifest from before the run, never rewritten, and the run's own
+        # adapter_run_recorded event keeps the answer with its target and bundles, which nothing else records: in a
+        # new session the recovery reads the run from it. A missing event can't be the test: an ordinary migration
+        # that halts in post-file-write, before §2.1b, has no knowledge-update event either. Post-operation takes the
+        # snapshot when no earlier phase did, so a bundle of files post-file-write doesn't apply to has one too.
+        migrate = _flat_text((release / _MIGRATE).read_text())
+        assert "**Already up to date?** If `source_version` equals `[target_tag]`, the project is already on the latest release." in migrate
+        assert "With one, this is a **bundle-only run**" in migrate
+        header = _flat_text(_audit()).split("## Shared Checks", 1)[0]
+        assert "Tell one by this run's manifest snapshot (`adapter-lifecycle.md` § The manifest snapshot): its `source_version` already equals `[target_tag]`, compared as text" in header
+        assert 'which is z-sdlc\'s own test (§1.1, "Already up to date?")' in header
+        assert "so the test holds at recovery time and in a new session too" in header
+        for where, text in (("audit header", header), ("migrate recovery", _migrate_recovery())):
+            # the old classifier keyed on a missing knowledge-update event; a run's target may still be read from a phase_start
+            assert "2.1b" not in text and "phase_start` event for phase" not in text, where
+        snapshot = _lifecycle_flat().split("**The manifest snapshot (migrate).**", 1)[1].split("**The workspace check.**", 1)[0]
+        assert "(`post-file-write` step 0 or `knowledge-update` step 0, or `post-operation` step 0 when neither ran" in snapshot
+        assert "earlier runs' copies are never deleted automatically (a run that crashed mid-rewrite may have left its copy as the only good manifest): list them for CD to remove" in snapshot
+        assert "so this copy is the manifest as it was before the run, uncommitted keys included" in snapshot
+        assert "In a linked worktree the copy and its folder live in that worktree's git directory, which `git worktree remove` deletes." in snapshot
+        assert "it logs an `adapter_run_recorded` event in `.sdlc-transaction-log`, once per run and even when the copy fails" in snapshot
+        assert "Its fields: `ts` (UTC, as `date -u +%Y-%m-%dT%H:%M:%SZ` prints it), `run_id`, `event`, `phase`, `snapshot` (whether the copy was made), `target_tag` (the run's `[target_tag]`);" in snapshot
+        assert "Nothing else records the run's target or the commit it started from, and **Migrate recovery** reads the run from this event." in snapshot
+        assert "there the undo can save nothing else, and restores the manifest as **Migrate recovery** step 4 says, then deletes the copy" in snapshot
+        for field in (
+            "`head`: what `git rev-parse -q --verify HEAD` prints, or `null` outside a git repository or before the first commit",
+            "`toplevel`: what `git rev-parse --show-toplevel` prints, or `null` outside a git repository",
+            "`bundle_only`: a JSON boolean, true when the copy's `source_version` equals `[target_tag]` as strings (the live manifest's, which §4.5 hasn't rewritten yet, if the copy failed)",
+            "`bundles`: each bundle this run installs, those that passed §1.0 (a `requires` bundle CD accepted included) or the debut it is (§4.7), but not one already installed or one CD skipped; `[]` for none",
+        ):
+            assert field in snapshot, field
+        # A run is found by its own ID and the commit it started from, never by clocks.
+        assert "%cI" not in _lifecycle_flat()
+        ku = _lifecycle_flat().split("## knowledge-update", 1)[1].split("## post-file-write", 1)[0]
+        pfw = _lifecycle_flat().split("## post-file-write", 1)[1].split("### Dispatch", 1)[0]
+        for where, text in (("knowledge-update step 0", ku), ("post-file-write step 0", pfw)):
+            assert "if no earlier phase of this run did, with its `adapter_run_recorded` event" in text, where
+            assert text.index("**the manifest snapshot** (top of this file)") < text.index("`preflight.md` check 0"), where
+        assert "Before the first dispatch of the run, on a migration, first take **the manifest snapshot**" in pfw
+        assert "with its `adapter_run_recorded` event, before anything here can halt" in ku
+        # post-operation is warn-continue: a failed copy can't stop its checks.
+        assert "A failed copy halts `post-file-write` and `knowledge-update` before any write" in snapshot
+        assert "(its pre-flight refreshes just the adapter's version)" not in snapshot
+        post_op = _lifecycle_flat().split("## post-operation", 1)[1].split("### Failure handling", 1)[0]
+        assert "**the manifest snapshot** (top of this file) if no earlier phase of this run did" in post_op
+        assert "If the copy fails, report that as the first REGRESSION and run the checks anyway" in post_op
+        assert "Log its `adapter_run_recorded` event if this run has none yet" in post_op
+
+    def test_migrate_recovery_follows_the_runs_record(self, release: Path) -> None:
+        # §4.7 installs an accepted debut as its own run once the migration is done, on a tree that still holds the
+        # migration's uncommitted writes: the "Clean" branch would undo those writes with the debut's. A bundle-only
+        # run keeps source_version at the target, so a plain re-run stops at "Already on"; HEAD predates the
+        # migration, so `git checkout` of the manifest would roll the migration's manifest back; and an ordinary
+        # migration that also installed a bundle CD named loses it with the manifest, or never recorded it. Each
+        # step's rules are checked inside that step, so one moved to the wrong step fails.
+        migrate = _flat_text((release / _MIGRATE).read_text())
+        assert "install it after this run's own steps, as a bundle-only run of that one bundle" in migrate
+        assert "It is a run of its own, with its own run ID" in migrate
+        assert "One whose files are on disk but isn't recorded there is an install that stopped partway" in migrate
+        assert "§4.5b titles its entry `## YYYY-MM-DD: Installed the <bundle> bundle (z-sdlc vX.Y.Z)`" in migrate
+        lifecycle = _lifecycle_flat()
+        assert "its message names the run's ID and ends with its operation's recovery from this table" in lifecycle
+        assert "Follow **Migrate recovery** below, in order." in lifecycle
+        recovery = _migrate_recovery()
+        labels = ["1. **Find the run, and ask when it isn't certain.**", "2. **Save everything first**", "3. **Decide whether the tree was clean.**", "4. **Undo.**", "5. **Re-run.**"]
+        assert all(s in recovery for s in labels) and [recovery.index(s) for s in labels] == sorted(recovery.index(s) for s in labels)
+        step = {n + 1: recovery.split(labels[n], 1)[1].split(labels[n + 1], 1)[0] if n + 1 < len(labels) else recovery.split(labels[n], 1)[1] for n in range(len(labels))}
+        expect = {
+            1: (
+                'First, if `git ls-files -u` lists a path a migration writes (step 3 names them), stop: a merge, a pull or a stash left a conflict there, and `.sdlc-manifest.json` may not even parse; CD resolves it and starts step 1 again.',
+                'Read `.sdlc-transaction-log` whole, skipping any line that isn\'t JSON: `jq -cR \'fromjson? | select((.run_id? | type) == "string" and (.run_id | startswith("migrate-")))\' .sdlc-transaction-log`.',
+                "Order the runs by each one's first line in the log.",
+                "A run's `head` is **here** when it is `null` and `HEAD` doesn't resolve, or when it is an ancestor of `HEAD` (`git merge-base --is-ancestor <head> HEAD`; a `null` head is an ancestor of any `HEAD`).",
+                "It is **elsewhere** when it resolves, isn't an ancestor of `HEAD`, a local branch contains it (`git branch --contains <head>` names one), and the tree is clean under the migration's paths (below): the run was made, and left, on that branch.",
+                "When such a branch exists but the tree isn't clean there, ask CD, naming the branch and the changed paths, whether these are this run's writes carried here (the head counts as here, with `HEAD` moved) or other work, with the run left on that branch (elsewhere); headless: stop with the question.",
+                'Any other `head`, one that no longer resolves or that no local branch contains (after an amend or a rebase), counts as here with `HEAD` moved (Holding a result, below).',
+                "The tree is **clean under the migration's paths** when `git status --porcelain` lists none of the paths a migration writes (step 3 names them) and no stash made after the run touches them (below).",
+                "**A stash made after the run** is one whose commit time (`git log -1 --format=%ct stash@{n}`) isn't earlier than the run's start, the earliest `ts` among its lines that parses (`jq -nrR --arg id <run_id> '[inputs|fromjson?|select(.run_id? == $id)|(.ts? // empty)|(try fromdateiso8601 catch empty)]|min' .sdlc-transaction-log`; every stash counts when none parses), that touches a path a migration writes (`git stash show --include-untracked --name-only stash@{n}`, from git 2.32, plus `git diff --name-only stash@{n}^1 stash@{n}^2` for what it had staged; with older git, add `git ls-tree -r --name-only stash@{n}^3` when that commit exists, for the stash's new files), and that no `adapter_stash_restored` or `adapter_stash_rejected` event for this run names.",
+                "This procedure never pops or drops a stash: wherever such a stash would decide a question, stop, name the run by its ID, show CD each such stash (its `stash@{n}`, its commit, read now with `git rev-parse stash@{n}` since a pop removes it and renumbers the rest, its message and its files), and ask which it is. If it holds this run's writes, CD restores them from it by hand into this working tree, with no conflict left (above), and answers restored; git may keep the stash, so the answer is what lets recovery pass it. If it isn't this run's, CD says so. Log the answer as an `adapter_stash_restored` or `adapter_stash_rejected` event (`ts`, `run_id`, `event`, `stash`: the commit shown at the stop) and start step 1 again. Headless: stop with the list.",
+                "An **open** run has an `adapter_run_recorded` event whose `toplevel` is this working tree's (`git rev-parse --show-toplevel`; both `null` outside a git repository, and a `null` one is this tree's after `git init` when `.sdlc-manifest.json.pre-migrate-<run_id>` is beside the manifest) and whose `head` isn't elsewhere, no `adapter_run_recovered` event, and a result that no commit holds (below).",
+                'The run is the one whose ID the halt message or the report names, or that CD names.',
+                "A named run that was already closed (`branch` `closed`, `closed-alone` or `committed`): say so and stop. One already recovered (`branch` `clean` or `not-clean`): say so. Its re-run may still be owed, since step 4 logs the event before step 5 and fixing the cause can take a session. Take this tree's **last undo**: the latest `adapter_run_recovered` event with `branch` `clean` or `not-clean` of a run whose `toplevel` is this tree's, together with the `adapter_run_recovered` event before it when that one belongs to a later run (step 3's **Recover** undid that later run first). When the named run's event is one of them, the last undo's run has its `head` here, no `migrate-` run's first line in the log comes after the last undo, no run in this tree is open, and `.sdlc-manifest.json` doesn't hold the last undo's run's result (Holding a result, below, read from the file), name that run to CD and go to step 5 for it; then, if the last undo includes a later run, ask `/sdlc-migrate` for that run's bundles only if CD says they still need installing. Otherwise stop.",
+                "One whose `toplevel` is another tree's: recover it from that tree while `git worktree list` still shows it; otherwise its saved copies went with the tree, so tell CD and offer to close it, alone (`closed-alone`). One whose `head` is elsewhere: if its branch has a commit holding its result, say it was committed on that branch and stop; otherwise tell CD to switch this tree to that branch and recover the run here, since its record and snapshot live in this tree; if another worktree has the branch checked out, CD frees it there first or closes the run here, alone (`closed-alone`).",
+                "When nothing names a run, as in a new session, don't pick one: list the open runs, each with its `failure`, `warning` and `post_operation_regression` events, and ask CD, for each, whether to recover it or close it (headless: stop with the list); each answer stands as that run's answer in step 3, and a run an earlier answer already closed or recovered is skipped.",
+                'Add one line: "N other runs carry no record; name one to recover it."',
+                'If no run is open, look at the newest `migrate-` run with no event and no `adapter_run_recovered` event that got past Phase 1 (a line of it contains `point_of_no_return`, or it logged a `mutation` event): unless a commit holds its result (A run with no event, below), it wrote files before this plugin recorded it, so name it to CD ("wrote files before this plugin recorded it; name it to recover it"), to recover first. Then, if this tree\'s last undo (above) passes the test above, with its first condition (the named run\'s event) taken as met, tell CD its re-run may still be owed, name its run, and offer step 5 for it as above (headless: stop with it). If neither applies, tell CD there\'s nothing to undo here.',
+                'Whether or not any run is open, add one line for each unrecovered run of this tree whose `head` is elsewhere and whose branch has no commit holding its result: "run <run_id> is on branch <branch>; switch there to recover it."',
+                "If git tracks `.sdlc-transaction-log` (`git ls-files --error-unmatch .sdlc-transaction-log` succeeds), tell CD to commit the recovery's events with its other changes: a branch switch or a checkout of the log loses them and reopens the run.",
+                'Outside a git repository or before the first commit, no run closes by itself: CD closes each finished run once.',
+                '**Closing** a run keeps its writes as they are: log its `adapter_run_recovered` event (step 4) with `branch` `closed`, `closed-alone` or `committed` (below), and it is never listed or tested again.',
+                "A close also closes every earlier open run in this tree, with no question, only when the closed run's writes are in this tree: CD closed one of this tree's open runs from the list or by Keep in step 3 (`branch` `closed`), or a commit `HEAD` reaches holds its result, or CD says its writes are in commits `HEAD` reaches. Every other close closes that run alone: a run on another branch, or another tree's run, that CD closes here is logged `closed-alone`, and one closed because a commit `HEAD` can't reach or a rebased commit holds its result is logged `committed`.",
+                "Name to CD every run a close takes with it, and for a bundle-only one whose bundles aren't in this tree's `.sdlc-manifest.json` (`installed_bundles`), tell CD to install them again as step 5's bundle-only bullet says, answering its predecessor question as step 5 says.",
+                'Close a run when CD says to; when a commit `HEAD` reaches holds its result, with `branch` `committed`, telling CD and undoing nothing, whichever way the run was found; or when CD says its writes are in the commits `HEAD` moved through.',
+                "Act on the list's answers latest run first: closing changes no file, so **Stacked** (below) never stops it.",
+                "If CD's answers close a run but recover an earlier one, say why that can't work (the earlier run's undo would reach under the closed one) and ask again.",
+                "**Holding a result.** A commit holds a migration's result when its `.sdlc-manifest.json` has a `source_version` at the run's `target_tag` or later and every bundle the run installs in `installed_bundles`; it holds a bundle-only run's when every bundle the run installs is there.",
+                'Compare versions by `sort -V` after taking a leading `v` off both, and only when both are then `N.N.N`: a SHA, `"unknown"`, a missing value, no `HEAD`, or a manifest git doesn\'t track holds nothing.',
+                "Check each commit on a local branch that changes the manifest and descends from the run's `head` (`git log --branches --ancestry-path --format=%H ^<head> -- .sdlc-manifest.json`), or every one when `head` is `null` or doesn't resolve (`git log --branches --format=%H -- .sdlc-manifest.json`), each with `git show <commit>:.sdlc-manifest.json`; when `head` is moved or doesn't resolve, check `HEAD`'s own manifest too.",
+                'Skip the commits an `adapter_holding_rejected` event for this run names.',
+                'A holding commit that `HEAD` reaches (`git merge-base --is-ancestor <commit> HEAD`) means the run was committed.',
+                "One that `HEAD` can't reach counts only when `HEAD` still equals the run's `head`, no worktree has any branch that contains it checked out (`git worktree list --porcelain`), and the tree is clean under the migration's paths: then the run was committed on that branch (`git branch --contains <commit>` names it), so it isn't open, and a named one stops with that branch's name, logging nothing.",
+                "Otherwise ask CD once for each group of holding commits the same branches contain, showing those commits, every branch that contains them and the worktrees that have any of those branches checked out, whether this run's own writes were committed there (they weren't if this tree still has them uncommitted): yes closes the run, alone, with `branch` `committed`; no means those commits don't hold its result, and is logged as an `adapter_holding_rejected` event (`ts`, `run_id`, `event`, `commits`) so the question isn't asked again about those commits. Headless: stop with the question.",
+                '**A run with no event** has no `head` or bundle list: a commit holds its result when the manifest at `HEAD` is at or past the target its `run_start` or `phase_start` gives (Its record, below), compared as above; with no target there, it counts as held unless CD names it, and once CD gives a target, test that.',
+                "It never counts as held when its snapshot's `source_version` equals its target (a bundle-only run under plugin 0.7.4): ask CD.",
+                "**The rebased-branch search.** When no local branch contains `head`, also take the commits on local branches that `HEAD` can't reach (`git log --branches --not HEAD --format=%H -- .sdlc-manifest.json`, or `git log --branches --format=%H -- .sdlc-manifest.json` when `HEAD` doesn't resolve) that pass the test above, and show them, with their branches, in the moved-`HEAD` question that follows; never count them on their own.",
+                "When `HEAD` moved (above) or now differs from the run's `head`, and no commit holds its result, `HEAD` moved for another reason (another session's commit, a pull, a branch switch, an amend): show CD `git log --oneline --stat <head>..HEAD` (`git log --oneline --stat HEAD` when `head` is `null`, `git log --oneline --stat -20 HEAD`, saying so, when `head` doesn't resolve, and nothing from `git log` when `HEAD` is unborn), the `git status` paths and any commits the rebased-branch search found, and ask which of those commits hold the run's writes, naming the earlier open runs a `closed` would take with it. Commits `HEAD` reaches close it with `branch` `closed`, since its writes are then in this branch's history; only commits the rebased-branch search found close it alone with `branch` `committed`, as does an answer that doesn't say which; none means go on. Headless: stop with the question.",
+                "**Its record.** An open run's event gives its `[target_tag]`, whether it was a bundle-only run (`post-operation-audit.md` § A bundle-only run) and the bundles it installs; its snapshot is the one under its own run ID.",
+                'A run with no event is recovered only when CD names it. Take its `[target_tag]` from its `run_start` or `phase_start` (`details.target_tag`, `details.target` or `details.to`, or a top-level `to_version` or `target_version`) and confirm it with CD, or ask CD when none is there, and take its bundles from CD.',
+                "It is bundle-only when its snapshot's `source_version` equals `[target_tag]`; with no snapshot, it stopped before this plugin's first phase and so before §4.5, so compare the live manifest's `source_version` instead. When neither can say, treat the tree as not clean (step 3).",
+                "Never restore a run's snapshot when the manifest at `HEAD` holds its result or a later release than the snapshot's, and never `git checkout` the manifest of a run with no event while an earlier run is open.",
+                '**Stacked.** However the run was found, if a later run in this tree is open, or was closed with `branch` `closed`, this run is stacked under it.',
+                'Under an open one: stop, change nothing, and tell CD to recover that later run first, by its ID. Under a closed one: this run can only be closed, since its writes lie under writes CD kept.',
+                'A later run with no event and no `adapter_run_recovered` event counts only if it got past Phase 1 (a line of it contains `point_of_no_return`, or it logged a `mutation` event) and no commit holds its result: show it to CD, who recovers it first by naming it or goes on (headless: stop).',
+            ),
+            2: (
+                ", whatever happens next, in `<dir>` = `$(git rev-parse --git-path sdlc-undo)/<timestamp>/` (inside the repository's git directory, which `--git-path` finds even in a worktree or submodule where `.git` is a file: untracked, and not cleared like a temp directory, though a linked worktree's goes with `git worktree remove`; give CD the path).",
+                "If any save step fails, undo nothing (outside a git repository, where every git step fails, copy `.sdlc-manifest.json` to `.sdlc-manifest.json.pre-undo-<timestamp>` and save nothing else; step 4's not-clean branch then restores the manifest alone):",
+                '`git diff --binary > <dir>/pre-undo.patch` (what a checkout would throw away; staged changes stay in the index, except a staged manifest, which step 4 may unstage: the patch reversed onto the saved copy gives it back) and a copy of every untracked file `git status --porcelain -z --untracked-files=all` lists, at its path under `<dir>/new/` (`-z` keeps a path with spaces whole), and a copy of `.sdlc-manifest.json` itself at `<dir>/sdlc-manifest.json` whatever git makes of it (a git-ignored manifest is in neither the patch nor that list).',
+            ),
+            3: (
+                "Show CD the `git status` paths and ask whether the tree was clean (everything committed) when the run started and nothing has changed it since the run stopped, but only for a run that is alone on its commit: it has an event and a snapshot, it isn't a bundle-only run, its `head` equals `HEAD` now, its snapshot equals the manifest at its `head` (`git show <head>:.sdlc-manifest.json` and the snapshot, each through `jq -S .`, both commands succeeding), no later `migrate-` run in the log got past Phase 1, and no other `migrate-` run in this tree is uncommitted.",
+                "Uncommitted here means a run with an event whose result no commit holds, unless its `adapter_run_recovered` event has `branch` `clean` and comes before this run's first line, or a run with no event that got past Phase 1 and whose result no commit holds.",
+                'Outside a git repository or before the first commit, no run is alone.',
+                "If a stash made after the run touches the migration's paths (step 1), stop as step 1 says before asking.",
+                "Git can't tell one run's writes from another's, or from another session's, so every other run takes the not-clean branch without being asked; with no one to ask, the answer is no.",
+                "Git overrules a yes: a staged change other than upstream's `.claude/agent-memory/` deletions, a change outside `.claude/`, `ops/sdlc/`, `CLAUDE.md`, `.github/`, `.gitignore`, `docs/_index.md` and `.sdlc-manifest.json` (the paths a migration writes), or an untracked `.sdlc-manifest.json` means the tree wasn't clean.",
+                'Leave `.sdlc-transaction-log` out of the check and out of the undo: upstream appends to it on every run, and the recovery reads it.',
+                "**An earlier open run.** When an open run starts before this one, use the list's answer for it if step 1 asked (close is Keep, recover is Recover); otherwise ask CD about the nearest (the latest that starts before this run), by its ID: keep it or recover it (headless: stop with the question).",
+                '**Keep** closes it and, with it, every earlier open run (step 1, naming them to CD), and this run goes on to steps 4 and 5.',
+                "**Recover:** finish this run's step 4, remove this run's §4.5b changelog entry as step 5 says, recover the earlier run with these same steps, and then, only if CD says this run's bundles still need installing, ask `/sdlc-migrate` for them by name (§1.0) (a debut's migration offers it again at §4.7 when it re-runs).",
+            ),
+            4: (
+                "Before putting a snapshot back, name to CD each bundle that the live manifest's `installed_bundles` has, the snapshot's lacks, and a later run's event lists but this run's doesn't (step 5 installs those again): its files stay, but the restored manifest no longer records it, so tell CD to install it again once step 5's re-run is done, as step 5's bundle-only bullet says, answering its predecessor question as step 5 says.",
+                "**Clean:** everything `git status` lists is the run's: restore each changed tracked file with `git checkout -- <path>` (`.sdlc-manifest.json` from the run's manifest snapshot when there is one), then put back each staged deletion with `git restore --staged -- <path>` (this re-tracks the file and leaves its text as it is, including any path §2.1a step 4 fixed, which the re-run fixes again; step 2 saved no copy of it), and only then remove each new file step 2 copied to `<dir>/new/`, never a path git lists only after `.gitignore` is put back.",
+                "**Not clean, or not sure:** change nothing, with one exception: if this run's §4.5 has already rewritten `.sdlc-manifest.json` (a post-operation REGRESSION, or a run that reached the target tag) and the manifest is changed here (`git status --porcelain -- .sdlc-manifest.json` lists it, or git doesn't track it), put it back alone. First, if it is staged (`git diff --cached --quiet -- .sdlc-manifest.json` fails), unstage it with `git restore --staged -- .sdlc-manifest.json` (`git rm -q -f --cached -- .sdlc-manifest.json` when there is no `HEAD`: `-f` because git refuses when the index differs from the file, and `--cached` leaves the file; step 2's copy and patch hold what the index held), also for a bundle-only run, and tell CD it is now unstaged; otherwise the index keeps the run's version, which the next commit records and a checkout copies back. Then put it back from the run's **manifest snapshot** (below), which holds it as it was before the run, uncommitted keys included; without a snapshot, `git checkout -- .sdlc-manifest.json` when git tracks it, and when git doesn't either, CD sets its `source_version`, `source_version_sha` and `last_applied_contract_id` back by hand to the run's from-release (in its report).",
+                'Show CD the list and the saved copies; CD undoes the rest by hand.',
+                "**For a bundle-only run**, the snapshot is its own, never the migration's beside it, and putting it back keeps the live `last_applied_contract_id`: a bundle-only run never changes it, so a difference came from the migration before it.",
+                'Without a snapshot it never uses `git checkout`, since `HEAD` can predate that migration: remove the bundles its event lists, or that CD gave (step 1), from `installed_bundles`, and their labels from `bundle_fragments`, by hand.',
+                "Then log an `adapter_run_recovered` event in `.sdlc-transaction-log` (`ts` as for the run's event, `run_id`, `event`, `branch`: `clean` or `not-clean` here, `closed`, `closed-alone` or `committed` when step 1 closes the run), so step 1 no longer lists the run.",
+            ),
+            5: (
+                'Every "re-run `/sdlc-migrate`" or "run `/sdlc-migrate` again" this plugin prints, in a halt message, a report or `recovery-procedures.md`, means this step. Fix the cause the halt names first. Then, from the run\'s record:',
+                '**A bundle-only run:** remove each entry starting `## YYYY-MM-DD: Installed the <bundle> bundle` that its §4.5b added to `[sdlc-root]/process/sdlc_changelog.md`, if it got that far and uncommitted (`git diff HEAD -- [sdlc-root]/process/sdlc_changelog.md` shows it added, or there is no `HEAD`, or git doesn\'t track the file), then ask `/sdlc-migrate` for each bundle its event lists, or that CD gave (step 1), by name (§1.0), which installs again a bundle whose files are on disk but unrecorded. A plain re-run stops at "Already on [target_tag]".',
+                "**A migration that was installing bundles CD named** (§1.0, with a migration; its event lists them): remove the entry starting `## YYYY-MM-DD: Migrated to z-sdlc vX.Y.Z` that its §4.5b added, if it is still there and uncommitted (`git diff HEAD -- [sdlc-root]/process/sdlc_changelog.md` shows it added, or there is no `HEAD`, or git doesn't track the file), then re-run it naming those bundles again. The manifest that went back, or a run that stopped before §4.5, has no record of them.",
+                "**Any other migration:** remove the entry starting `## YYYY-MM-DD: Migrated to z-sdlc vX.Y.Z` that its §4.5b added, if it is still there and uncommitted (`git diff HEAD -- [sdlc-root]/process/sdlc_changelog.md` shows it added, or there is no `HEAD`, or git doesn't track the file), then re-run `/sdlc-migrate`.",
+                "In each, answer **adopt** to a bundle's predecessor question only when it asks about files a run wrote: the bundle is this run's or one this procedure says to install again, its run's event lists it or CD gave it (step 1), that run got past Phase 1 (a line of it contains `point_of_no_return`, or it logged a `mutation` event), and every path the question names is one that run's release of the bundle listed. `post-file-write` changed those files on disk, so they no longer match the bundle's, and any predecessor the project had before that run was put to CD in its Phase 1. Any other predecessor question (about a bundle no such run wrote, a path a newer release added to the bundle, or a retry after a crash in Phase 1) is about the project's own files: CD answers it (headless: stop with it). On the not-clean branch, at its drift questions, take upstream's version for the files this run already wrote.",
+            ),
+        }
+        for n, sentences in expect.items():
+            for sentence in sentences:
+                assert sentence in step[n], (n, sentence)
+        # Every step's sentences stay in order, and nothing in a step goes unpinned, so a sentence added later that
+        # contradicts one of these fails here (step 4 carries the restore guard, step 5 the re-run choice).
+        for n in (1, 2, 3, 4, 5):
+            positions = [step[n].index(s) for s in expect[n]]
+            assert positions == sorted(positions), f"step {n}'s sentences moved out of order"
+            leftover = step[n]
+            for sentence in expect[n]:
+                leftover = leftover.replace(sentence, "", 1)
+            unpinned = re.sub(r"(^|\s)-\s+", " ", leftover).strip()[:200]
+            assert re.fullmatch(r"[\s\-]*", leftover), f"step {n} has text no test pins: {unpinned!r}"
+        # Nothing sits between the block's heading and step 1 except its one-line lead.
+        assert recovery.split(labels[0], 1)[0].strip() == "For a halt or a REGRESSION in `/sdlc-migrate`, in this order:"
+        for gone in ("the last `adapter_run_recorded` event", "undo it first", "invocation_args", "was committed after it started",
+                     "Outside a git repository or before the first commit, no run counts as committed", "waits until CD has dealt with",
+                     "phase_start` event for phase", "%cI", "goes on to step 5.", "These runs aren't asked, and take",
+                     "the bundles its event lists from", "has no `run_end`", "earlier runs carry no record",
+                     "a result the manifest at `HEAD` doesn't hold", "a `phase_start` for phase 2 or later",
+                     "--format=%H <head>..HEAD -- .sdlc-manifest.json", "git log --all", "git branch -a --contains",
+                     "left a snapshot (`sdlc-undo/<run_id>/manifest-before.json`)", "Otherwise, as in a new session",
+                     "whose run's writes came along to this branch uncommitted", "`installed_bundles` at `HEAD`", "Closing one of this tree's runs also closes every earlier",
+                     "`git stash show --name-only stash@{n}`", "in the question below", "apply it in this tree", "once per branch",
+                     "which closes it alone", "tell CD to pop it (`git stash pop`)", "base isn't the run's `head` or a descendant",
+                     "git stash pop", "git stash drop", "with no clocks", "(a run with no event: its first line's `ts`)",
+                     "select(.run_id==$id)", "which is logged as an `adapter_stash_rejected` event",
+                     "A named run that was already recovered or closed", "answer **adopt** if it asks a bundle's predecessor question",
+                     "Ask CD whether the tree was clean (everything committed) when the run started only", "(its copy is saved)",
+                     "`stash`: its commit, from `git rev-parse stash@{n}`", "put it back alone from the run's **manifest snapshot**",
+                     "answering **adopt** if asked", "if no later `migrate-` run has a line in the log",
+                     "with its own run standing for the named one"):
+            assert gone not in recovery, gone
+        assert "6. **" not in recovery, "Migrate recovery has five steps; recovery-procedures.md says steps 1 to 5"
+        # step 1's bullets in order: closing, holding a result, its record, stacked
+        bullets = ["**Closing**", "**Holding a result.**", "**Its record.**", "**Stacked.**"]
+        assert [step[1].index(b) for b in bullets] == sorted(step[1].index(b) for b in bullets)
+        # Every printed "re-run" a halted or failed run can reach points at step 5; CD reads these lines.
+        audit = _audit()
+        raw_procedures = (_ROOT / "references" / "recovery-procedures.md").read_text()
+        places = {
+            "audit failures": audit.split("### /sdlc-migrate failures", 1)[1].split("\n### ", 1)[0],
+            "lifecycle regressions, operational": lifecycle.split("If post-operation finds regressions in a migration:", 1)[1].split("- Operational layer:", 1)[1].split(" - Knowledge layer:", 1)[0],
+            "lifecycle regressions, knowledge": lifecycle.split("If post-operation finds regressions in a migration:", 1)[1].split("- Knowledge layer:", 1)[1].split(" - ", 1)[0],
+            "unfinished-initialize halt": lifecycle.split("finish the initialize with initialize's recovery, then run `/sdlc-migrate` again", 1)[1][:80],
+            "empty-workspace halt": lifecycle.split("seeds upstream's knowledge at the project's release), then `/sdlc-migrate` again", 1)[1][:80],
+            "workspace-id halt": lifecycle.split("add the id of this project's workspace and re-run", 1)[1][:80],
+            "telemetry report": (_ROOT / "references" / "content-merge-audits.md").read_text().split("Recovery:\n1. Follow migrate's recovery", 1)[1].split("```", 1)[0],
+            "procedures principle 1": raw_procedures.split("1. **A halt follows its operation's recovery; a crash resumes.**", 1)[1].split("\n", 1)[0],
+            "preflight Failure 0": (_ROOT / "references" / "preflight.md").read_text().split("Then, before re-running", 1)[1][:120],
+        }
+        for name in ("Post-operation regressions", "Neuroloom API unreachable", "Neuroloom auth invalid", "Crash before `point_of_no_return`",
+                     "Crash during file writes", "Manifest at `[target_tag]`, but knowledge entries errored",
+                     "A seed file is rejected", "Sentinel version tag still old", "Crash after `point_of_no_return`",
+                     "Crash during `knowledge-update`", "Discipline re-seed partial error", "Malformed PROJECT-SECTION marker"):
+            places[name] = raw_procedures.split(f"| {name}", 1)[1].split("\n", 1)[0]
+        for where, text in places.items():
+            assert "Migrate recovery step 5" in _plain(text), where
+        bundle_row = _plain(raw_procedures.split("| A bundle-only run halted", 1)[1].split("\n", 1)[0])
+        for phrase in ("Migrate recovery (`adapter-lifecycle.md` § Halts and their recoveries), steps 1 to 5", "not-clean branch",
+                       "Remove each `Installed the <bundle> bundle` entry",
+                       "ask `/sdlc-migrate` for each bundle its `adapter_run_recorded` event lists, or that CD gave, by name (§1.0)",
+                       "(with none, its bundles' records are removed by hand)",
+                       "the manifest comes back only from that run's own snapshot",
+                       "answer its predecessor question as Migrate recovery step 5 says"):
+            assert phrase in bundle_row, phrase
+        assert "see \"Manifest at `[target_tag]`, but knowledge entries errored or the sentinel tag is stale\" in Step 2 below" in raw_procedures
+        # The recovery lines outside the block restate it; each is pinned whole, so one can't drift from it.
+        whole = (
+            ('references/adapter-lifecycle.md', "| `/sdlc-migrate` | **Save, then undo only a clean run, then re-run.** `sdlc-migrate` has no dirty-tree check, and git can't tell a run's writes from changes that were there before it (CD's own edits, an initialize never committed, or an earlier run's uncommitted writes, such as the migration a debut install follows). Follow **Migrate recovery** below, in order. | Nothing is lost on any path: the patch and copies hold every change, and Neuroloom's writes are idempotent upserts, so the re-run repeats them safely. |"),
+            ('references/adapter-lifecycle.md', "- Operational layer: migrate's recovery (**Halts and their recoveries**, top of this file). It includes `.sdlc-manifest.json`, which upstream has rewritten by the time anyone acts on the report (this phase is warn-continue), so a clean run's undo restores it with the files. Re-run as **Migrate recovery** step 5 says: a bundle-only run, or a migration that was installing bundles CD named, asks for those bundles by name."),
+            ('references/adapter-lifecycle.md', '- Knowledge layer: re-run `/sdlc-migrate` as **Migrate recovery** step 5 says — idempotent upsert will re-apply correctly. A bundle-only run sent no seed, so it has nothing to re-send.'),
+            ('references/recovery-procedures.md', '| A bundle-only run halted (a bundle asked for by name, or §4.7\'s debut once a migration is done) | **Retry it by name.** Follow **Migrate recovery** (`adapter-lifecycle.md` § Halts and their recoveries), steps 1 to 5: a bundle-only run takes the not-clean branch, and the manifest comes back only from that run\'s own snapshot (with none, its bundles\' records are removed by hand). Remove each `Installed the <bundle> bundle` entry the run added to the SDLC changelog, as **Migrate recovery** step 5 says, then ask `/sdlc-migrate` for each bundle its `adapter_run_recorded` event lists, or that CD gave, by name (§1.0), which installs again a bundle whose files are on disk but unrecorded, and answer its predecessor question as **Migrate recovery** step 5 says. A plain re-run stops at "Already on [target_tag]". |'),
+            ('references/recovery-procedures.md', "| Manifest at `[target_tag]`, but knowledge entries errored or the sentinel tag is stale | **Knowledge layer incomplete.** Not for Check 5's no-op WARN, or a stale tag after a bundle-only run, whose Check 5 doesn't compare the label: neither needs anything. Otherwise, re-send the failed entries, or follow migrate's recovery (`adapter-lifecycle.md` § Halts and their recoveries) and re-run as **Migrate recovery** step 5 says. It saves the tree first, so what §4.5 recorded (a new `declined_files` entry and its rationale, say) stays in the saved patch or copies (outside a git repository nothing is saved, so copy `.sdlc-manifest.json` aside first), and only then puts the manifest back from the run's snapshot (§ The manifest snapshot) where **Migrate recovery** step 4's guard allows (git alone would drop uncommitted keys, such as an uncommitted port's). |"),
+            ('references/recovery-procedures.md', '1. **A halt follows its operation\'s recovery; a crash resumes.** A phase that halts names its recovery from `adapter-lifecycle.md` § Halts and their recoveries (a migration saves everything, undoes only a run that began on a clean tree, and is re-run; an initialize keeps its writes and is finished by hand). A run that crashed without a halt message is resumable: there is no "undo" for a completed batch ingest, and `knowledge_id` upsert and PROJECT-SECTION marker preservation make a re-run of `/sdlc-migrate` safe. Every re-run of `/sdlc-migrate` in this file means `adapter-lifecycle.md` § Halts and their recoveries, **Migrate recovery** step 5: a bundle-only run, or a migration that was installing bundles CD named, names those bundles. An initialize re-run after a crash reports "Already initialized" once Phase 4 has made the agents, so it is finished by hand as the table says.'),
+            ('references/recovery-procedures.md', '| Post-operation regressions | `post-operation` reports a REGRESSION (the telemetry assertion included). The handler is `warn-continue`, so upstream goes on to write the new manifest. | The report lists each regression. | Follow migrate\'s recovery in `adapter-lifecycle.md` § Halts and their recoveries: save first, then undo only a run that began on a clean tree, the manifest included (restoring files without it leaves a manifest that says "already on" the target). Then re-run as **Migrate recovery** step 5 says. |'),
+            ('references/recovery-procedures.md', "| Sentinel version tag still old after `knowledge-update` | `post-operation` Check 5 (sentinel carries the current version tag) or its migrate check on `[target_tag]` | Check 5's WARN (the run's `knowledge-update` sent nothing and no entry matched exactly for the no-op send) is expected: the tag stays until the next seed call, and an undo and re-run would send nothing again and repeat it. Anything else is a REGRESSION. The manifest is written anyway. | For the WARN, nothing. For a REGRESSION: search the sentinel again, since the server updates its tag after the re-seed. If it is still stale, the knowledge layer is at an intermediate state: follow migrate's recovery (`adapter-lifecycle.md` § Halts and their recoveries), which puts the manifest back even on a tree that wasn't clean, so §1.1 sees the old version, then re-run as **Migrate recovery** step 5 says. |"),
+            ('references/post-operation-audit.md', '1. Follow migrate\'s recovery in `adapter-lifecycle.md` § Halts and their recoveries: save first, then undo only a run that began on a clean tree. It includes `.sdlc-manifest.json`, which upstream writes after this audit (`warn-continue`): left alone, it says "already on" the target'),
+            ('references/content-merge-audits.md', "1. Follow migrate's recovery in adapter-lifecycle.md § Halts and their recoveries"),
+        )
+        for rel, line in whole:
+            assert line in (_ROOT / rel).read_text().splitlines(), (rel, line[:80])
+        telemetry_items = (_ROOT / "references" / "content-merge-audits.md").read_text().split("Recovery:\n1. Follow migrate's recovery", 1)[1].split("```", 1)[0]
+        assert telemetry_items.startswith(" in adapter-lifecycle.md § Halts and their recoveries\n2. File a plugin bug with this run_id: {run_id}\n3. ")
+        stale = raw_procedures.split("| Manifest at `[target_tag]`, but knowledge entries errored", 1)[1].split("\n", 1)[0]
+        assert "where **Migrate recovery** step 4's guard allows" in stale and "whatever `git status` shows" not in stale
+        broken = raw_procedures.split("| Manifest at `[target_tag]`, but the workspace feels broken", 1)[1].split("\n", 1)[0]
+        assert "A bundle-only run that halted has its manifest at `[target_tag]` too" in broken
+        # The two rules that would forbid step 4's hand edits and step 5's changelog removal give way to them.
+        assert "except as **Migrate recovery** steps 4 and 5 say" in raw_procedures.split("2. **Never delete to recover.**", 1)[1].split("\n", 1)[0]
+        assert "except as **Migrate recovery** step 4 says" in raw_procedures.split("**Do not edit `.sdlc-manifest.json`", 1)[1].split("\n", 1)[0]
+        # The diagnosis no longer guesses the run, and reads the whole log.
+        diagnose = raw_procedures.split("### Step 1: Diagnose", 1)[1].split("### Step 2", 1)[0]
+        assert "tail -n" not in diagnose and "The last `run_start` marks" not in diagnose
+        assert "Which run to recover: adapter-lifecycle.md § Halts and their recoveries, Migrate recovery step 1" in diagnose
+        assert "select((.run_id? | type) == \"string\" and (.run_id | startswith(\"migrate-\")))" in diagnose
+        # A halt or a report names the run, so step 1 can find it, and REGRESSIONs are logged with it.
+        cma = (_ROOT / "references" / "content-merge-audits.md").read_text()
+        assert cma.count("Run: {run_id}\nRecovery: the operation's, in adapter-lifecycle.md § Halts and their recoveries") == 5
+        assert "{if HALT: the run ID, the specific file, count, and recovery instruction}" in (_ROOT / "agents" / "neuroloom-transformer.md").read_text()
+        assert "Run:       {run_id}" in audit.split("## Output Format", 1)[1]
+        assert "on a migration as a `post_operation_regression` event in `.sdlc-transaction-log` (`ts` as for the run's `adapter_run_recorded` event, `run_id`, `event`, `phase`: `post-operation`, `check`, `file`), so **Migrate recovery** step 1 can list it" in lifecycle
+
+    def test_post_operation_expects_no_seed_in_a_bundle_only_run(self, release: Path) -> None:
+        # A bundle-only run's knowledge-update doesn't run, so Check 5's [target_tag] label and its no-op WARN
+        # (which needs a knowledge-update that sent nothing) don't apply. Check 1's count over HEAD and Check 6's
+        # "map this run created" would charge a debut with the uncommitted migration before it.
+        migrate = _flat_text((release / _MIGRATE).read_text())
+        assert "this is a **bundle-only run**, which writes the bundle's files and nothing else" in migrate
+        assert "§4.5 keeps `source_version` and `last_applied_contract_id`" in migrate
+        assert "§4.5 has put the project on `[target_tag]`" in migrate
+        assert "Nothing else is copied, removed or merged: §2.1a–§2.5 and Phase 3 have no changes to apply, and the adapter's `knowledge-update` doesn't run." in migrate
+        audit = _flat_text(_audit())
+        header = audit.split("## Shared Checks", 1)[0]
+        assert "**A bundle-only run**" in header
+        assert "On a migration that isn't bundle-only, the file still holds the previous version's" in header
+        assert "except in a bundle-only run, where it is already `[target_tag]`" in _flat_text(_check(_audit(), "4"))
+        assert "In a bundle-only run, don't compare its label" in _check(_audit(), "5")
+        assert "In a bundle-only run, skip this count" in _flat_text(_check(_audit(), "1"))
+        assert "In a bundle-only run, a map on disk predates the run" in _flat_text(_check(_audit(), "6"))
+        migrate_checks = audit.split("### /sdlc-migrate After the shared checks", 1)[1].split("### /sdlc-port", 1)[0]
+        assert "**Sentinel at the target** (not in a bundle-only run, Check 5)" in migrate_checks
+        item6 = _lifecycle_flat().split("6. **Knowledge layer reachable**", 1)[1].split("7. **", 1)[0]
+        assert "in a bundle-only run, exactly one sentinel and no label check" in item6
+        summary = _lifecycle_flat().split("**After `/sdlc-migrate`:**", 1)[1].split("### Failure handling", 1)[0]
+        sentinel_bullets = [b for b in summary.split(" - ") if "sentinel" in b.lower()]
+        assert sentinel_bullets and all("not in a bundle-only run" in b for b in sentinel_bullets), sentinel_bullets
+        assert "Except in a bundle-only run, the manifest's `source_version` still holds the pre-migration value here" in summary
+
+    def test_step_11_lists_upstreams_change_to_a_kept_knowledge_yaml(self, release: Path) -> None:
+        # ad9bd13: migrate leaves a knowledge YAML kept on disk to knowledge-update, "which updates it or lists
+        # upstream's changes to it for CD". This plugin doesn't merge files, so it must list the change. `diff`
+        # exits 1 when the files differ, which they do here, and -N covers a file new in this release.
+        n, line = _presence_line(release, _MIGRATE, "- **Every other file there**")
+        assert "which updates it or lists upstream's changes to it for CD" in line, n
+        step11 = _step_11()
+        assert "A kept knowledge YAML whose upstream text changed" in step11
+        assert "`diff -uN <OLD>/<path> <NEW>/<path>`" in step11 and "exit 1 means they differ" in step11
+        # Only the entries this run sent, or found current, are in Neuroloom; the classifier's held-back ones are in the report.
+        assert "Neuroloom now holds upstream's new text for each of its entries step 6 sent or step 4 found already current; one step 4 held back (a conflict, a protected row, or one the project removed) is in the migration report instead. The copy on disk (the project's edit, or an older copy nothing merged) stays as it is: this plugin doesn't merge files." in step11
+
+    def test_the_handlers_na_lines_match_upstreams_and_its_skip_says_why(self, release: Path) -> None:
+        # From 3.1.0 migrate's own §4.1 line writes the map line as n/a; the handler's copy must say the same words,
+        # or a run following both writes two different report lines. The handler keeps its own skip because
+        # upstream decides at its pre-flight, and Step 1c has every run follow the release's copy, so "the copy it
+        # started with" was the wrong reason.
+        na = "n/a (no map: the adapter holds the knowledge layer)"
+        _n, line = _one_line(release, _MIGRATE, "**Adapter delegation:** When the knowledge layer is the adapter's")
+        assert f"write the report's map line as `{na}`" in line
+        assert "**1c. Follow the release's own rules.**" in _flat_text((release / _MIGRATE).read_text())
+        para = _lifecycle_flat().split("**No agent-context-map: skip `sdlc-migrate` §3.3 and §4.1's map check.**", 1)[1].split("### Procedure", 1)[0]
+        for report_line in ("All agent-context-map paths resolve", "Agent-context-map paths updated", "New agent roles added to context-map"):
+            assert f"`{report_line}: {na}`" in para, report_line
+        assert "Neuroloom holds the knowledge layer" not in para
+        assert "follows the copy it started with" not in _lifecycle_flat()
+        assert "a run that began with a map that step 11 then removed" in para
 
 
 class TestInlineConditionalScan:
