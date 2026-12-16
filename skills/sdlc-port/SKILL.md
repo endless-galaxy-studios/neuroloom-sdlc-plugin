@@ -374,7 +374,9 @@ Build a mapping:
 {file_path} → [{old_reference} → {proposed memory_search call or updated instruction}]
 ```
 
-Files with no matching references are not transformation targets — skip them.
+Files with no matching references are not transformation targets — skip them. A file that carries
+the knowledge-dispatch mirror is a target whatever else it holds: its block is copied from the
+plugin's source at Stage 4c (an older copy can hold `memory_search` and nothing this scan finds).
 
 **What to transform, and what not:** read `${CLAUDE_SKILL_DIR}/references/transform-targets.md` before
 transforming: it lists both, with the exemptions the audit scans share. Apply it to every target.
@@ -464,6 +466,16 @@ Every replacement `memory_search` call needs an explicit `query`: a tags-only ca
 Write each query as `${CLAUDE_SKILL_DIR}/references/transform-targets.md` § Replacement queries shows:
 a distinct query per concept, never tags-only or reused.
 
+**The knowledge-dispatch block is copied, not transformed.** In every file that carries the
+knowledge-dispatch mirror (its START and END markers, mirror ID `knowledge-dispatch`, source file
+`knowledge-routing.md`; found by the marker, in any skill, whether or not the file has any other
+reference), once its markers pair (else change nothing between them, and fail the file at Stage 4d), replace the lines
+between the two markers with the lines between the source markers of
+`${CLAUDE_PLUGIN_ROOT}/docs/knowledge-routing.md` § The dispatch-time contract, byte for byte,
+keeping both markers: no per-reference query, and no other row, applies there
+(`${CLAUDE_PLUGIN_ROOT}/references/pattern-mapping-rules.md`, "The knowledge-dispatch block is
+replaced whole"). Stage 4a counts these files as targets, and Stage 4b lists them.
+
 A reference many agents share (the communication protocol, say) still gets a query naming the agent:
 see the same section's **Shared references across agents**.
 
@@ -486,7 +498,7 @@ After all edits, verify each transformed file. Each check leaves alone exactly w
 it mirrors exempts, and the audit's scans exempt different things; `knowledge-routing.md` is checked
 separately, below:
 - No remaining `ops/sdlc/knowledge/`, `ops/sdlc/disciplines/`, `[sdlc-root]/knowledge/` or
-  `[sdlc-root]/disciplines/` path references outside the audit's Check 2 exemption rows 1 to 8 (as
+  `[sdlc-root]/disciplines/` path references outside the audit's Check 2 exemption rows 1 to 9 (as
   `references/transform-targets.md` lists them)
 - No remaining bare `agent-context-map.yaml` or `agent-communication-protocol.yaml` references
   outside those same rows and the closed list of `sdlc-migrate` map lines in post-operation Check 6
@@ -499,6 +511,17 @@ separately, below:
   contract 0026 file-presence lines of the audit's Check 2 row 6 (the provenance scan exempts
   nothing else)
 - Every replacement `memory_search` call includes `query`
+- Every knowledge-dispatch block (between its START and END markers) is byte for byte the
+  plugin's source; a file with one marker and not the other fails
+- Each installed skill the project's own release names in its mirror row for `knowledge-dispatch`
+  (upstream's `process/knowledge-routing.md` at Stage 1's `<ref>`, the manifest's `source_version` or
+  `source_version_sha`, never `CURRENT_SDLC_VERSION`: a port doesn't upgrade the skills; none before
+  z-sdlc 4.0.0, and with no `<ref>` this check isn't run and the summary says so) carries the block,
+  whether or not this port changed the file. One without it is a run-level failure, not a file's: leave
+  the skill as it is (Stage 4c may have kept no copy of it to restore), stop before Stage 5, and name
+  where upstream's copy of the skill at `<ref>` has the block (the lines around it), for the block to be
+  put back there alone: never take the whole skill from upstream, which would lose its project sections,
+  bundle fragments and project MCP instructions
 - File is still valid markdown (no broken code fences or truncated sections)
 
 `ops/sdlc/process/knowledge-routing.md` is not checked this way: it is the plugin's own copy and

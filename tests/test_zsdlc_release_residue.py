@@ -256,16 +256,16 @@ class TestContract0026FilePresenceLines:
 # following line indented deeper than it, so factory.md's wrapped CODEOWNERS items are pinned with their continuation
 # and nested lines.
 FACTORY_ACCESS = [
-    ("skills/sdlc-implement/SKILL.md", "- **Off-limits paths:**", "2e297ad679085bee"),
-    ("skills/sdlc-revise/SKILL.md", "- **Off-limits paths:**", "2e297ad679085bee"),
-    ("skills/sdlc-reproduce/SKILL.md", "- **Off-limits paths:**", "2e297ad679085bee"),
-    ("skills/sdlc-revise/SKILL.md", "SDLC hygiene is part of the work:", "9d1c779a5ca2d359"),
-    ("process/factory.md", "- CODEOWNERS on", "c26bacea39619c29"),
-    ("process/factory.md", "- **Off-limits paths:**", "2e297ad679085bee"),
+    ("skills/sdlc-implement/SKILL.md", "- **Off-limits paths:**", "2de24054877a3f63"),
+    ("skills/sdlc-revise/SKILL.md", "- **Off-limits paths:**", "2de24054877a3f63"),
+    ("skills/sdlc-reproduce/SKILL.md", "- **Off-limits paths:**", "2de24054877a3f63"),
+    ("skills/sdlc-revise/SKILL.md", "SDLC hygiene is part of the work:", "a23aa7363a8ac321"),
+    ("process/factory.md", "- CODEOWNERS on", "6d7f93b6f406eb79"),
+    ("process/factory.md", "- **Off-limits paths:**", "2de24054877a3f63"),
     ("process/factory.md", "- **Owner-less lines, after the owned ones,**", "c970aa9af1ef01eb"),
     ("process/factory.md", "- **Then owned again, after the owner-less lines**", "4d030a3cf0a7e55c"),
     ("process/factory.md", "- **The other knowledge YAMLs are agent-writable on purpose**", "9de3596be6b0f73f"),
-    ("process/factory-runbook.md", "| E2 |", "67a3a4bacb2a5ac6"),
+    ("process/factory-runbook.md", "| E2 |", "5813b9695f452ea7"),
     ("skills/sdlc-audit/SKILL.md", "- `hygiene`: SDLC hygiene an agent may write", "e793ecd02d8a9663"),
 ]
 # The other instructions that act on the grant, in words no scan or row matches, so they stay as upstream has them
@@ -390,6 +390,182 @@ def _factory_row() -> str:
     return rows[0]
 
 
+# The factory's knowledge-record lines (z-sdlc 4.0.0 on): upstream path, opening words, and the first 16 hex digits of the
+# sha256 of the whole item, reviewed at the source the knowledge-dispatch block was reviewed against. Post-operation Check
+# 2 row 9 keeps them as upstream wrote them: they describe the files the factory measures and lists. When upstream
+# changes one, re-read it (does it still only describe files on disk, and say what happens without a map?), then update.
+FACTORY_KNOWLEDGE = [
+    ("skills/sdlc-implement/SKILL.md", "- **Knowledge for dispatches:**", "99ed39705369a61c"),
+    ("skills/sdlc-revise/SKILL.md", "- **Knowledge for dispatches:**", "99ed39705369a61c"),
+    ("skills/sdlc-reproduce/SKILL.md", "- **Knowledge for dispatches:**", "99ed39705369a61c"),
+    ("process/factory.md", "- **Knowledge for dispatches:**", "99ed39705369a61c"),
+    ("process/factory.md", "Every agent the factory dispatches is meant to read the knowledge its map gives it", "c0f1ad2e7a803fdf"),
+    ("process/factory.md", "- **What CD sees.** A dropdown after the Agent record", "ef726102bd179ec8"),
+    ("process/factory.md", "- **How it's recorded.**", "ddaac924602bdcc1"),
+    ("process/factory.md", "- **How the writer checks it.**", "ef10a6999a73f0d5"),
+]
+
+
+def _knowledge_item(release: Path, rel: str, opening: str) -> tuple[int, int, str] | None:
+    """(first line, last line, text) of a row 9 item: a bullet with its indented continuation lines, or a paragraph to
+    the next blank line. None when the release has no line starting with the opening (before z-sdlc 4.0.0)."""
+    lines = (release / rel).read_text().split("\n")
+    hits = [i for i, ln in enumerate(lines) if ln.strip().startswith(opening)]
+    if not hits:
+        return None
+    assert len(hits) == 1, f"{rel}: {len(hits)} lines start {opening!r}; revisit Check 2 row 9"
+    if opening.startswith("- "):
+        return _factory_item(release, rel, opening)
+    start = end = hits[0]
+    while end + 1 < len(lines) and lines[end + 1].strip():
+        end += 1
+    return start + 1, end + 1, "\n".join(lines[start : end + 1])
+
+
+def _is_factory_knowledge_line(release: Path, rel: str, n: int) -> bool:
+    for r, o, _h in FACTORY_KNOWLEDGE:
+        if r == rel:
+            item = _knowledge_item(release, r, o)
+            if item and item[0] <= n <= item[1]:
+                return True
+    return False
+
+
+def _knowledge_row() -> str:
+    rows = [r for r in _check2_rows() if "factory's knowledge-record lines" in r]
+    assert len(rows) == 1, "Check 2's table needs exactly one row for the factory's knowledge-record lines"
+    return rows[0]
+
+
+class TestFactoryKnowledgeRecordLines:
+    """z-sdlc 4.0.0's factory names the knowledge files its runs open and the map's shortcut, `.factory/knowledge.json`.
+    Those lines describe files on disk, so the plugin keeps them as upstream wrote them (Check 2 row 9)."""
+
+    def test_each_item_is_the_reviewed_text(self, dispatch_release: Path) -> None:
+        release = dispatch_release
+        if _dispatch_source(release) is None:
+            assert all(_knowledge_item(release, r, o) is None for r, o, _h in FACTORY_KNOWLEDGE)
+            pytest.skip(f"{_TAG} predates the factory's knowledge record")
+        for rel, opening, sha in FACTORY_KNOWLEDGE:
+            item = _knowledge_item(release, rel, opening)
+            assert item, f"{rel}: no item starts {opening!r}: revisit Check 2 row 9"
+            assert _sha(item[2]) == sha, f"{rel} item {opening!r} changed upstream ({_sha(item[2])}): re-review it"
+
+    def test_check_2_row_9_names_exactly_these_items(self) -> None:
+        assert _row_pairs(_knowledge_row()) == {(_installed(rel), opening) for rel, opening, _h in FACTORY_KNOWLEDGE}
+
+    def test_no_item_is_also_an_access_control_item(self) -> None:
+        assert not {(r, o) for r, o, _h in FACTORY_KNOWLEDGE} & {(r, o) for r, o, _h in FACTORY_ACCESS}
+
+
+# The upstream knowledge-dispatch source docs/knowledge-routing.md's block translates, reviewed at z-sdlc 4.0.0's source
+# (the first 16 hex digits of its sha256, as _sha takes them). When upstream changes it, re-read it, carry the change into
+# the plugin's block, and update the hash.
+DISPATCH_SOURCE_REVIEWED = "02df47aa93638b4f"
+
+
+def _dispatch_lines(release: Path, rel: str) -> set[int]:
+    return lint.dispatch_block_lines((release / rel).read_text())
+
+
+def _dispatch_source(release: Path) -> str | None:
+    """The knowledge-dispatch source in the release's process/knowledge-routing.md, or None before z-sdlc 4.0.0."""
+    doc = (release / "process" / "knowledge-routing.md").read_text()
+    start, end = "<!-- MIRROR-SOURCE-START: knowledge-dispatch -->\n", "\n<!-- MIRROR-SOURCE-END: knowledge-dispatch -->"
+    return doc.split(start, 1)[1].split(end, 1)[0] if start in doc else None
+
+
+# The z-sdlc ref the knowledge-dispatch translation and the knowledge-record pins were reviewed at: the v4.0.0 tag,
+# where every skill that dispatches an agent carries the block. Its checks run there as well as at the supported tag.
+_DISPATCH_REF = os.environ.get("ZSDLC_DISPATCH_REF", "v4.0.0")
+
+
+@pytest.fixture(scope="module", params=["supported tag", "reviewed contract"])
+def dispatch_release(request: pytest.FixtureRequest, release: Path, tmp_path_factory: pytest.TempPathFactory) -> Path:
+    if request.param == "supported tag":
+        return release
+    if subprocess.run(["git", "-C", str(_UPSTREAM), "rev-parse", "--verify", "--quiet", f"{_DISPATCH_REF}^{{commit}}"],
+                      capture_output=True, timeout=10, check=False).returncode != 0:
+        # The strict gate (a release, or a supported-version bump) never passes without checking the contract.
+        if os.environ.get("REQUIRE_ZSDLC_TAG") == "1":
+            pytest.fail(f"REQUIRE_ZSDLC_TAG=1, but ~/Projects/cc-sdlc has no {_DISPATCH_REF} (the reviewed dispatch contract)")
+        pytest.skip(f"~/Projects/cc-sdlc has no {_DISPATCH_REF}")
+    out = tmp_path_factory.mktemp("zsdlc-contract")
+    tar = subprocess.run(["git", "-C", str(_UPSTREAM), "archive", _DISPATCH_REF, "skills", "process", "skeleton/manifest.json"],
+                         capture_output=True, check=True, timeout=60).stdout
+    with tarfile.open(fileobj=io.BytesIO(tar)) as t:
+        t.extractall(out, filter="data")
+    # Only the supported tag may predate the contract: the reviewed one must carry it, or nothing below tests it.
+    assert _dispatch_source(out) is not None, f"{_DISPATCH_REF} has no knowledge-dispatch source: it isn't the contract"
+    return out
+
+
+class TestKnowledgeDispatchBlocks:
+    """z-sdlc 4.0.0's knowledge-dispatch block, classified apart from the factory's access-control lines: every marked
+    copy is upstream's source, which the plugin replaces whole (never keeps), and nothing else is exempted with it."""
+
+    def _marked(self, dispatch_release: Path) -> dict[str, set[int]]:
+        out = {}
+        for f in sorted(dispatch_release.rglob("*.md")):
+            lines = lint.dispatch_block_lines(f.read_text())
+            if lines:
+                out[str(f.relative_to(dispatch_release))] = lines
+        return out
+
+    def test_every_marked_copy_is_upstreams_source(self, dispatch_release: Path) -> None:
+        source, marked = _dispatch_source(dispatch_release), self._marked(dispatch_release)
+        if source is None:
+            assert not marked, f"copies with no source at {_TAG}: {sorted(marked)}"
+            pytest.skip(f"{_TAG} predates the knowledge-dispatch block")
+        for rel in marked:
+            text = (dispatch_release / rel).read_text()
+            lines = text.split("\n")
+            # One copy at a time: a skill may carry the mirror more than once.
+            for a, b in lint.dispatch_block_ranges(text):
+                assert "\n".join(lines[a:b - 1]) == source, f"{rel}:{a}: its copy isn't {_TAG}'s source"
+
+    def test_the_source_is_the_one_the_translation_was_reviewed_against(self, dispatch_release: Path) -> None:
+        # The plugin's block is a translation of upstream's: a new upstream requirement must be read and carried into
+        # it before the plugin moves to that release, so the source is pinned like the gate's other whole-text items.
+        source = _dispatch_source(dispatch_release)
+        if source is None:
+            pytest.skip(f"{_TAG} predates the knowledge-dispatch block")
+        assert _sha(source) == DISPATCH_SOURCE_REVIEWED, (
+            f"{_TAG}'s knowledge-dispatch source changed ({_sha(source)}): carry what changed into docs/knowledge-routing.md's "
+            "block, then pin its hash here")
+
+    def test_each_skill_the_row_names_carries_a_copy(self, dispatch_release: Path) -> None:
+        row = self._upstream_row(dispatch_release)
+        named = set(re.findall(r"`(sdlc-[a-z-]+)`", row[0].split(" | ", 1)[1]))
+        # Each in its entry point, SKILL.md: a copy in a reference file doesn't put the instruction in the dispatch path.
+        carried = {rel.split("/")[1] for rel in self._marked(dispatch_release)
+                   if rel.startswith("skills/") and rel.count("/") == 2 and rel.endswith("/SKILL.md")}
+        assert named <= carried, f"skills {_TAG}'s row names with no copy: {sorted(named - carried)}"
+
+    def _upstream_row(self, dispatch_release: Path) -> list[str]:
+        """Upstream's knowledge-dispatch mirror row at the release: exactly one once the release carries the block (a
+        source with no row, or a reformatted one, fails rather than skip), none before."""
+        rows = [ln for ln in (dispatch_release / "process" / "knowledge-routing.md").read_text().split("\n")
+                if ln.startswith("| `knowledge-dispatch` |")]
+        if _dispatch_source(dispatch_release) is None:
+            assert not rows, f"{_TAG} has a knowledge-dispatch row and no source"
+            pytest.skip(f"{_TAG} predates the knowledge-dispatch block")
+        assert len(rows) == 1, f"{_TAG} carries the knowledge-dispatch source with {len(rows)} mirror rows: re-review the table"
+        return rows
+
+    def test_the_plugins_mirror_row_is_upstreams(self, dispatch_release: Path) -> None:
+        upstream = self._upstream_row(dispatch_release)
+        ours = [ln for ln in (_ROOT / "docs" / "knowledge-routing.md").read_text().split("\n")
+                if ln.startswith("| `knowledge-dispatch` |")]
+        assert ours == upstream, f"docs/knowledge-routing.md's row must be {_TAG}'s, word for word: {upstream}"
+
+    def test_only_the_blocks_lines_are_set_apart_from_the_access_control_check(self, dispatch_release: Path) -> None:
+        for rel in _factory_files(dispatch_release):
+            for n in _dispatch_lines(dispatch_release, rel):
+                # A block line is never one of row 8's access-control items: the two are classified apart.
+                assert not _is_factory_access_line(dispatch_release, rel, n), f"{rel}:{n} is both a dispatch-block and a row 8 line"
+
+
 class TestFactoryAccessControlLines074:
     """z-sdlc's factory bundle names `[sdlc-root]/disciplines/` and `[sdlc-root]/knowledge/` as repository paths for its
     write guard and CODEOWNERS. 0.7.3's generic rows rewrote those lines into memory-graph wording, so an installed
@@ -414,11 +590,18 @@ class TestFactoryAccessControlLines074:
             assert _ANY_SCAN.search(text), text
         assert len(_concept_row_phrases()) > 50
 
-    def test_every_line_a_scan_or_concept_row_matches_in_the_bundle_is_on_the_list(self, release: Path) -> None:
+    def test_every_line_a_scan_or_concept_row_matches_in_the_bundle_is_on_the_list(self, dispatch_release: Path) -> None:
+        # At the supported tag and at the reviewed contract, whose factory tree has the dispatch block and the knowledge
+        # record: a ninth knowledge-record line, or any other new one, fails here.
+        release = dispatch_release
         outside = []
         for rel in _factory_files(release):
-            for n, line in enumerate((release / rel).read_text().split("\n"), start=1):
-                if _ANY_SCAN.search(line) and not _is_factory_access_line(release, rel, n):
+            text = (release / rel).read_text()
+            # z-sdlc 4.0.0's knowledge-dispatch block is rewritten, never kept: its own class below checks it.
+            block = lint.dispatch_block_lines(text)
+            for n, line in enumerate(text.split("\n"), start=1):
+                if _ANY_SCAN.search(line) and n not in block and not _is_factory_access_line(release, rel, n) \
+                        and not _is_factory_knowledge_line(release, rel, n):
                     outside.append(f"{rel}:{n}: {line.strip()[:100]}")
         assert not outside, f"factory bundle lines no Check 2 row 8 item covers (review each; keep it there, or give it a rule): {outside}"
 
@@ -453,7 +636,8 @@ class TestFactoryAccessControlLines074:
 
     def test_their_path_tokens_are_exempt_through_row_8_not_a_rule_family(self, release: Path) -> None:
         files = set(_factory_files(release))
-        occ = [(rel, n) for rel, n, _fam, _l in lint._upstream_occurrences() if rel in files]
+        occ = [(rel, n) for rel, n, _fam, _l in lint._upstream_occurrences()
+               if rel in files and n not in _dispatch_lines(release, rel)]
         assert len(occ) >= 20, occ  # 4 on each Off-limits bullet, 1 on `- CODEOWNERS on`, 3 in Enablement step 9
         _factory_row()  # exempt only once the row exists
         assert all(_is_factory_access_line(release, rel, n) for rel, n in occ), occ

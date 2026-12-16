@@ -32,16 +32,16 @@ Read by `/sdlc-port` Stages 4a and 4c (`${CLAUDE_SKILL_DIR}/SKILL.md`).
   exemption.
 - `docs/_index.md` — remains filesystem-local
 - The files and blocks the post-operation audit's Check 2 exempts
-  (`${CLAUDE_PLUGIN_ROOT}/references/post-operation-audit.md`, exemption rows 1 to 8: the framework-
+  (`${CLAUDE_PLUGIN_ROOT}/references/post-operation-audit.md`, exemption rows 1 to 9: the framework-
   mechanics lines of `.claude/skills/sdlc-migrate/`, the quoted span of a reviewer's or auditor's
   `- [ ] No` item, the process docs that name the paths on purpose, such as `path-mappings.md`, the
   changelog, format or command demos in code fences, which row 5 limits (a fenced dispatch
   prompt, agent template or output template is transformed), the contract 0026 file-presence
-  lines row 6 names, the two `sdlc-ingest` destination rows row 7 names, and the factory's access-control lines row 8 names,
+  lines row 6 names, the two `sdlc-ingest` destination rows row 7 names, the factory's access-control lines row 8 names, and its knowledge-record lines row 9 names,
   each item with its wrapped and nested lines). Stage 4d's path and bare-YAML checks
   don't report them either. Two exceptions: (a) `knowledge-routing.md` is replaced whole (above);
   (b) a relative link into `knowledge/` or `disciplines/` on any of these lines except the changelog's
-  (the lines of rows 6 to 8 carry none), or a `provenance_log` mention on any of them except the changelog's and
+  (the lines of rows 6 to 9 carry none), or a `provenance_log` mention on any of them except the changelog's and
   row 6's, is still rewritten (rows 1 and 3 included, e.g. `sdlc-migrate`'s list of project-specific
   files), because Check 2d exempts only the changelog and the audit's provenance scan only the
   changelog and row 6.
@@ -87,6 +87,14 @@ Examples of distinct queries for different concepts:
 
 A tags-only or near-identical query is not acceptable — it produces ambiguous
 retrieval results that defeat the purpose of semantic search.
+
+**Except the knowledge-dispatch block.** Between the knowledge-dispatch mirror's START
+and END markers (mirror ID `knowledge-dispatch`, source file `knowledge-routing.md`), a
+skill carries z-sdlc's block word for word, and every copy must equal its source, the
+plugin's `docs/knowledge-routing.md` § The dispatch-time contract. Those lines are no
+reference to give a query: Stage 4c copies the source between the markers, byte for byte,
+outside this rule and the per-reference queries (`pattern-mapping-rules.md`, "The
+knowledge-dispatch block is replaced whole"), and Stage 4d checks the copy.
 
 **Shared references across agents.**
 

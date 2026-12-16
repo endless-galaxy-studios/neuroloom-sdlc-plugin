@@ -334,6 +334,8 @@ Each skill passes the files it wrote that its target patterns match, never the p
 Copy Neuroloom-specific process docs from the plugin into the project:
 - `${CLAUDE_PLUGIN_ROOT}/docs/knowledge-routing.md` → `[sdlc-root]/process/knowledge-routing.md`
 
+A copy of the knowledge-dispatch block in a file this run doesn't write keeps what it has: this step never edits a file outside the run's writes (a file CD chose to keep, or one upstream left alone, is the run's to leave). `post-operation-audit.md` Check 8 reports a copy that differs from this doc's source, with how to refresh it.
+
 This overrides the upstream version with the Neuroloom-aware variant that documents `memory_search`/`memory_store` patterns instead of file-path routing. **This step is MANDATORY on every migration** because upstream's direct-copy (§2.1) overwrites the file with the file-mode original before post-file-write fires. Without re-applying, the project retains upstream's flat-file knowledge-routing doc, which tells agents to use `[sdlc-root]/knowledge/agent-context-map.yaml` — a file that doesn't exist in Neuroloom projects.
 
 **Verification:** After copying, run `cmp "${CLAUDE_PLUGIN_ROOT}/docs/knowledge-routing.md" ops/sdlc/process/knowledge-routing.md` (no output means the two are identical). A match on the first lines proves nothing: a copy from an earlier plugin version passes it. If they differ, the copy failed or a later step overwrote it.
@@ -372,6 +374,8 @@ Execute the checks documented in `${CLAUDE_PLUGIN_ROOT}/references/post-operatio
 10. **Snapshots (migrate, outside a git repository)** — leave this run's `.sdlc-manifest.json.pre-migrate-<run_id>` (upstream rewrites the manifest after this phase), and list every such copy in the report for CD to remove once the manifest is known good.
 
 11. **No `memory_update` with the old identifier** (`post-operation-audit.md` Check 7) — scan installed Markdown for a call to `memory_update` that passes the keyword `memory_id` (the tool takes `id`). A hit outside a section block → REGRESSION; inside a `PROJECT-SECTION` block (the project's own text) or a `BUNDLE-SECTION` block (regenerated from the bundle) → WARN naming the block.
+
+12. **Knowledge-dispatch copies** (`post-operation-audit.md` Check 8) — every marked copy of the block is the plugin's source, and each installed skill the installed release's mirror row names carries one (z-sdlc 4.0.0 on).
 
 ### Telemetry assertion (migrate only)
 

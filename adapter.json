@@ -1,5 +1,5 @@
 {
   "zsdlc_adapter": true,
-  "supported_zsdlc_version": "3.1.0",
+  "supported_zsdlc_version": "4.0.0",
   "phase_handlers": "references/adapter-lifecycle.md"
 }

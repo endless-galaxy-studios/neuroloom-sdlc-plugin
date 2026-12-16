@@ -6,6 +6,25 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-16
+
+### Changed
+
+- **Supports z-sdlc 4.0.0** (`adapter.json` and `.claude-plugin/plugin.json`). 4.0.0's `[contract-change]` entries
+  are "Every dispatch names the agent's knowledge" (contract 0035) and "Every skill that dispatches an agent carries
+  the knowledge-dispatch block" (contract 0036), both handled by the knowledge-dispatch entry below. The release gate's
+  reviewed contract (`_DISPATCH_REF`) is the v4.0.0 tag.
+- **The factory's access-control lines, re-reviewed at 4.0.0** (post-operation Check 2 row 8). Seven of the pinned
+  items changed upstream: the factory sandbox's "Off-limits paths" item (in `sdlc-implement`, `sdlc-revise`,
+  `sdlc-reproduce` and `process/factory.md`) now lists what the publish guard refuses by name instead of deferring to
+  CODEOWNERS; `process/factory.md`'s "CODEOWNERS on" item says the guard reads no CODEOWNERS; `sdlc-revise`'s hygiene
+  line and the runbook's E2 row changed their wording. Each still says which repository files the factory's agents
+  may commit, so the transformer keeps them as upstream wrote them; the gate pins their 4.0.0 hashes.
+
+### Added
+
+- **z-sdlc 4.0.0's knowledge-dispatch block, in Neuroloom terms** (z-sdlc's `[contract-change]` "Every dispatch names the agent's knowledge"). z-sdlc names each agent's knowledge in every dispatch with one mirrored block, whose source is in `process/knowledge-routing.md`, the file this plugin replaces. `docs/knowledge-routing.md` § The dispatch-time contract gains the block's source in Neuroloom terms: it runs the dispatched agent's own `## Knowledge Context` search (its queries and tag filters, one call or several), never one generic query by agent name, and says "The knowledge service isn't available in this run" when it can't search, an answer apart from a search that found nothing. The same section says why z-sdlc's factory stages can't search (they start with `--strict-mcp-config` and get no Neuroloom server, and a Neuroloom project has no `.factory/knowledge.json`), and what a project configures to give the execution stages Neuroloom under z-sdlc's `process/factory.md` D2 rule 9 (a `services.json` entry with `tools` `["memory_search"]` and a key that can only read, scoped to reviewed knowledge), with the mirror table row, word for word upstream's. `references/pattern-mapping-rules.md` replaces every copy of the block with the source whole, in whichever file carries the block's markers (z-sdlc gives the block to more skills over time, so no list names them; a marked file is in scope whatever the residue scans find; markers must pair, never in prose and never meeting an owned section, before any span is written; a file the run doesn't write keeps its copy, which Check 8 reports when it's stale), checks each copy after writing, and, once the batch is written, checks that each skill the target release's own row names carries one; a row for the block's opening sentence anywhere else comes first in the table, as one sentence with the next as a lookahead. `agents/neuroloom-transformer.md` finds the copies by marker and never preserves an older one. `/sdlc-port` copies the block outside its distinct-query rule and checks the copies at Stage 4d. The doc also covers a port that kept its map (the factory's `.factory/knowledge.json` then names those files) and the planning tier's own service entries. The release gate (`tests/test_zsdlc_release_residue.py`) classifies the marked blocks apart from the factory's access-control lines, checks every marked copy (one at a time) is upstream's source, pins the source the translation was reviewed against, checks the plugin's mirror row is upstream's and each skill it names carries a copy, and exempts nothing else; `tests/test_transform_rules_lint.py` checks the source, the rules and the port. The same upstream change has the factory record which knowledge files its runs open and list an agent's mapped files in `.factory/knowledge.json`: those lines describe files on disk, so `post-operation-audit.md` Check 2 gains row 9 (the factory's knowledge-record lines, a closed list kept as upstream wrote them, pinned by the release gate), and Check 8 checks every installed copy of the block and, once every file is written, that each skill the installed release's mirror row names carries one. The factory recipe allows `memory_get_detail` beside `memory_search`, both read-only. `supported_zsdlc_version` moves with the release that carries the block.
+
 ## [0.7.5] - 2026-12-02
 
 ### Changed

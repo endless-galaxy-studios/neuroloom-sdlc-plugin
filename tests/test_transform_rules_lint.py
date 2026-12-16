@@ -381,9 +381,9 @@ class TestCheck2ExemptionTable:
         section = audit.split("### Check 2 — No residual knowledge-layer references", 1)[1].split("### Check 2a", 1)[0]
         return [ln for ln in section.splitlines() if re.match(r"\| [1-9] \|", ln)]
 
-    def test_eight_rows_and_no_whole_tree_or_whole_file_exemption(self) -> None:
+    def test_nine_rows_and_no_whole_tree_or_whole_file_exemption(self) -> None:
         rows = self._rows()
-        assert len(rows) == 8, rows
+        assert len(rows) == 9, rows
         assert not rows[0].startswith("| 1 | Everything under"), "sdlc-migrate must be exempt line by line"
         assert "LINE BY LINE" in rows[0]
         assert "Only the span is exempt" in rows[1]
@@ -962,7 +962,7 @@ class TestConceptTerminologyScan:
         step1 = _agent().split("### Step 1: Runtime Scan", 1)[1].split("### Step 2.0", 1)[0]
         assert "Run BOTH scans" in step1 and "if EITHER finds a match" in step1
         assert "A file with concept terms and no path anchor is NOT `no_patterns`" in step1
-        assert "If BOTH scans find nothing" in step1
+        assert "If BOTH scans find nothing, and the file has no mirror marker" in step1
         assert "a relative link target such as `knowledge/agent-context-map.yaml` included" in step1
         assert "exactly `knowledge/` or `disciplines/`" in step1
 
@@ -1345,7 +1345,7 @@ class TestSdlcRootIsOpsSdlc:
         stage_4a = port.split("### Stage 4a", 1)[1].split("### Stage 4b", 1)[0]
         stage_4a += (_ROOT / "skills" / "sdlc-port" / "references" / "transform-targets.md").read_text()
         assert "`[sdlc-root]/knowledge/` and `[sdlc-root]/disciplines/` forms" in stage_4a
-        assert "exemption rows 1 to 8" in stage_4a
+        assert "exemption rows 1 to 9" in stage_4a
         flat = " ".join(stage_4a.split())
         assert "on any of these lines except the changelog's" in flat
         assert "or a `provenance_log` mention on any of them except the changelog's and row 6's, is still rewritten" in flat
@@ -1572,14 +1572,15 @@ class TestPortBugFixes070:
     def test_the_port_and_the_audit_name_the_same_exemption_rows(self) -> None:
         table = _audit().split("**Exemptions.**", 1)[1].split("**Second scan", 1)[0]
         rows = {int(m.group(1)): m.group(0) for m in re.finditer(r"^\| (\d) \|.*$", table, re.MULTILINE)}
-        assert sorted(rows) == [1, 2, 3, 4, 5, 6, 7, 8], sorted(rows)
+        assert sorted(rows) == [1, 2, 3, 4, 5, 6, 7, 8, 9], sorted(rows)
         assert "sdlc-migrate" in rows[1] and "- [ ] No" in rows[2] and "path-mappings.md" in rows[3]
         assert "sdlc_changelog.md" in rows[4] and "fenced block" in rows[5] and "Contract 0026" in rows[6]
         assert "sdlc-ingest" in rows[7] and "factory's access-control lines" in rows[8]
+        assert "factory's knowledge-record lines" in rows[9]
         doc = self._manifest_doc()
         for name in ("No stale path references", "No stale YAML references"):
             row = next(line for line in doc.splitlines() if line.startswith(f"| {name} |"))
-            assert "rows 1 to 8" in row and "knowledge-routing.md" in row, row
+            assert "rows 1 to 9" in row and "knowledge-routing.md" in row, row
         # A port installs z-sdlc's file-presence lines too, so its provenance check exempts them as the audit does.
         assert "the `provenance_log` check exempts the changelog and row 6's lines" in doc
         assert "exempts only the changelog and the contract 0026 file-presence lines" in " ".join(self._port().split())
@@ -1920,7 +1921,7 @@ class TestPortBugFixes070:
         assert "a headless run ends with status `failed`" in lifecycle
         for name in ("adapter.json", ".claude-plugin/plugin.json"):
             data = json.loads((_ROOT / name).read_text())
-            assert data["supported_zsdlc_version"] == "3.1.0", name
+            assert data["supported_zsdlc_version"] == "4.0.0", name
         # z-sdlc reads the zsdlc keys; the pre-rename ones are gone (CD, 2026-11-25).
         adapter = json.loads((_ROOT / "adapter.json").read_text())
         assert not [k for k in adapter if "ccsdlc" in k], adapter
@@ -3438,7 +3439,7 @@ class TestFactoryAccessControlPointers074:
         table = _audit().split("**Exemptions.**", 1)[1].split("**Second scan", 1)[0]
         rows = [ln for ln in table.splitlines() if ln.startswith("|")]
         counts = [len(re.split(r"(?<!\\)\|", ln.strip())) - 2 for ln in rows]
-        assert len(rows) == 10 and counts == [counts[0]] * len(rows), list(zip([r[:6] for r in rows], counts))
+        assert len(rows) == 11 and counts == [counts[0]] * len(rows), list(zip([r[:6] for r in rows], counts))
 
     def test_the_upgrade_note_replaces_nothing_on_a_hash_mismatch(self) -> None:
         note = _flat((_ROOT / "CHANGELOG.md").read_text().split("### Upgrading a project on 0.7.3 or earlier", 1)[1].split("\n## [", 1)[0])
@@ -3447,13 +3448,14 @@ class TestFactoryAccessControlPointers074:
         assert "leave the hash" in mismatch
         assert note.index("If they match") < note.index("If they don't match")
 
-    def test_the_port_applies_rows_1_to_8(self) -> None:
+    def test_the_port_applies_rows_1_to_9(self) -> None:
         port = _flat((_ROOT / "skills" / "sdlc-port" / "SKILL.md").read_text())
-        assert "rows 1 to 8" in port.split("### Stage 4d", 1)[1].split("### Stage 4g", 1)[0]
+        assert "rows 1 to 9" in port.split("### Stage 4d", 1)[1].split("### Stage 4g", 1)[0]
         targets = _flat((_ROOT / "skills" / "sdlc-port" / "references" / "transform-targets.md").read_text())
-        assert "exemption rows 1 to 8" in targets and "the factory's access-control lines row 8 names" in targets
+        assert "exemption rows 1 to 9" in targets and "the factory's access-control lines row 8 names" in targets
+        assert "its knowledge-record lines row 9 names" in targets
         doc = (_ROOT / "skills" / "sdlc-port" / "references" / "verification-manifest.md").read_text()
-        assert "rows 1 to 7" not in doc and doc.count("rows 1 to 8") >= 2
+        assert "rows 1 to 8" not in doc and doc.count("rows 1 to 9") >= 2
 
     def test_no_second_copy_of_the_list(self) -> None:
         # The runbook row is named by its first cell (`E2`), too short to search for; every other item by its opening.
@@ -3469,3 +3471,162 @@ class TestFactoryAccessControlPointers074:
                     continue
                 copies += [f"{rel}:{n}: {o}" for o in openings if o in line]
         assert not copies, f"the factory's access-control items are listed outside Check 2 row 8: {copies}"
+
+
+_DISPATCH_START = "<!-- MIRROR-START: knowledge-routing.md#knowledge-dispatch -->"
+_DISPATCH_END = "<!-- MIRROR-END: knowledge-routing.md#knowledge-dispatch -->"
+
+
+def _dispatch_source() -> str:
+    """The knowledge-dispatch block's lines in the plugin's routing doc, between its MIRROR-SOURCE markers."""
+    doc = (_ROOT / "docs" / "knowledge-routing.md").read_text()
+    start, end = "<!-- MIRROR-SOURCE-START: knowledge-dispatch -->\n", "\n<!-- MIRROR-SOURCE-END: knowledge-dispatch -->"
+    assert doc.count(start) == 1 and doc.count(end) == 1, "docs/knowledge-routing.md needs one knowledge-dispatch source"
+    return doc.split(start, 1)[1].split(end, 1)[0]
+
+
+def dispatch_block_ranges(text: str) -> list[tuple[int, int]]:
+    """Each copy of z-sdlc's knowledge-dispatch mirror in text: (its START line, its END line), 1-based. A skill may
+    carry the mirror more than once (z-sdlc's project-section-markers.md). A START with no END, or an END with no
+    START, raises."""
+    out: list[tuple[int, int]] = []
+    start = None
+    owned = 0
+    for n, line in enumerate(text.split("\n"), start=1):
+        # z-sdlc's drift check counts the marker's text after `<!-- ` anywhere on a line (grep -F): one quoted in prose
+        # is malformed.
+        for marker in (_DISPATCH_START, _DISPATCH_END):
+            assert marker.removeprefix("<!-- ") not in line or line.strip() == marker, \
+                f"line {n}: a knowledge-dispatch marker inside other text"
+        # Only a marker on a line of its own opens or closes an owned section; one quoted in prose doesn't.
+        for kind in ("PROJECT-SECTION", "BUNDLE-SECTION"):
+            if line.strip().startswith(f"<!-- {kind}-START"):
+                owned += 1
+            elif line.strip().startswith(f"<!-- {kind}-END"):
+                owned -= 1
+        # z-sdlc's MIRROR rule 5: a copy never meets an owned section, and the transformer halts on one that does.
+        assert not (start is not None and line.lstrip().startswith(("<!-- PROJECT-SECTION", "<!-- BUNDLE-SECTION"))), \
+            f"line {n}: an owned-section marker inside a knowledge-dispatch copy"
+        if line.strip() == _DISPATCH_START:
+            assert start is None, f"line {n}: a second knowledge-dispatch START before an END"
+            assert owned == 0, f"line {n}: a knowledge-dispatch copy inside an owned section"
+            start = n
+        elif line.strip() == _DISPATCH_END:
+            assert start is not None, f"line {n}: a knowledge-dispatch END with no START"
+            out.append((start, n))
+            start = None
+    assert start is None, f"line {start}: a knowledge-dispatch START with no END"
+    return out
+
+
+def dispatch_block_lines(text: str) -> set[int]:
+    """The 1-based numbers of the lines inside every knowledge-dispatch copy, the markers included: the lines the
+    plugin replaces whole with its source."""
+    return {n for a, b in dispatch_block_ranges(text) for n in range(a, b + 1)}
+
+
+class TestKnowledgeDispatch:
+    """z-sdlc 4.0.0's knowledge-dispatch block: each copy replaced whole with the plugin's source, found by its markers;
+    the source runs the dispatched agent's own Knowledge Context search; a run with no knowledge service says so."""
+
+    def test_the_source_runs_the_agents_own_search(self) -> None:
+        src = _dispatch_source()
+        assert "own knowledge search" in src and "## Knowledge Context" in src and "queries and tag filters" in src, src
+        # Never one generic query by agent name: that searches all knowledge, not the agent's domains.
+        assert 'query="[agent-name] domain patterns"' not in src, src
+
+    def test_not_available_is_its_own_answer(self) -> None:
+        src = _dispatch_source()
+        assert "isn't available in this run" in src and "gets none, and the prompt says so" in src, src
+        doc = (_ROOT / "docs" / "knowledge-routing.md").read_text()
+        # What a project configures to give the factory's execution stages Neuroloom, by z-sdlc's own rule.
+        for phrase in ("--strict-mcp-config", "services.json", "D2 rule 9", '`tools` `["memory_search", "memory_get_detail"]`',
+                       "`read_only` true", "reproduce stage takes no service", "A port that kept its files", "One tier, not both"):
+            assert phrase in doc, phrase
+
+    def test_the_mirror_table_registers_the_copies(self) -> None:
+        doc = (_ROOT / "docs" / "knowledge-routing.md").read_text()
+        rows = [ln for ln in doc.split("\n") if ln.startswith("| `knowledge-dispatch` |")]
+        assert len(rows) == 1, rows
+        for skill in ("sdlc-execute", "sdlc-lite-execute", "sdlc-review-code", "sdlc-implement", "sdlc-revise", "sdlc-reproduce"):
+            assert f"`{skill}`" in rows[0], skill
+
+    def test_the_rules_find_the_copies_by_marker_not_a_list(self) -> None:
+        rules = _rules()
+        section = rules.split("**The knowledge-dispatch block is replaced whole", 1)[1].split("\n**", 1)[0]
+        assert "wherever the markers are" in section and "Post-write assertion, by marker" in section, section[:300]
+        assert "In each of those skills" not in section
+        transformer = (_ROOT / "agents" / "neuroloom-transformer.md").read_text()
+        assert "Find the copies by the marker" in transformer
+
+    def test_the_dispatch_row_comes_first_and_matches_one_sentence(self) -> None:
+        rules = _rules()
+        table = rules.split("| z-sdlc Generic Pattern | Neuroloom Pattern (preserve if present) |", 1)[1]
+        first = table.split("\n")[2]
+        assert first.startswith("| `Consult [sdlc-root]/knowledge/agent-context-map.yaml for the [agent-name] entry and include "
+                                "relevant knowledge files in the dispatch prompt` (only when the next sentence starts"), first[:200]
+        # One sentence on the left (match rule 2): the next one is a condition, outside the backticks.
+        left = re.findall(r"`([^`]+)`", first.split(" | ", 1)[0])[0]
+        assert ". " not in left, left
+        # Its output is the block's first sentence, so the sentence reads the same with or without the markers.
+        out = re.findall(r"`([^`]+)`", first.rsplit(" | ", 2)[1])[0]
+        first_sentence = _dispatch_source().split("**Knowledge in every dispatch.** ", 1)[1].split(". ", 1)[0]
+        assert out == first_sentence.replace("`", ""), (out, first_sentence)
+
+    def test_the_port_copies_the_block_outside_its_query_rule(self) -> None:
+        targets = (_ROOT / "skills" / "sdlc-port" / "references" / "transform-targets.md").read_text()
+        assert "**Except the knowledge-dispatch block.**" in targets
+        port = (_ROOT / "skills" / "sdlc-port" / "SKILL.md").read_text()
+        assert "**The knowledge-dispatch block is copied, not transformed.**" in port
+        assert "Every knowledge-dispatch block (between its START and END markers) is byte for byte" in port
+        # A skill and its references never spell a live mirror marker in prose: z-sdlc's mirror audit would read it as
+        # a copy with no END (its project-section-markers.md § MIRROR Markers).
+        for path in (port, targets):
+            assert "<!-- MIRROR-START" not in path and "<!-- MIRROR-END" not in path
+        # Missing copies are checked against the project's own release (never the latest), whether or not the port
+        # changed the file, and a missing one stops the port without touching the skill.
+        assert "the project's own release names in its mirror row" in port and "never `CURRENT_SDLC_VERSION`" in port
+        assert "run-level failure" in port
+
+    def test_the_listed_skills_are_checked_once_every_file_is_written(self) -> None:
+        # Per file, a skill not yet written is still its pre-upgrade copy: the post-operation audit checks the release's
+        # list, never the transformer.
+        audit = _audit()
+        check8 = audit.split("### Check 8 — Knowledge-dispatch copies", 1)[1].split("\n## ", 1)[0]
+        assert "the run's `[target_tag]`" in check8 and "names none" in check8, check8[:300]
+        assert "a file may carry it more than once" in check8 and "by either marker" in check8
+        assert "nearest non-blank line" in check8
+        rules = _rules()
+        assert "once they pair" in rules and "write nothing between any of them in that file and halt" in rules
+        assert "`PROJECT-SECTION` or `BUNDLE-SECTION` marker" in rules  # a span never takes owned content with it
+        assert "**The source is the plugin's.**" in check8 and "This audit writes nothing" in check8
+        assert "sit inside such a section" in rules
+        # A file the run doesn't write is never edited to refresh its copy: Check 8 reports it instead.
+        lifecycle = (_ROOT / "references" / "adapter-lifecycle.md").read_text()
+        assert "this step never edits a file outside the run's writes" in lifecycle and "Once per run" not in lifecycle
+        assert "with nothing but blank lines between them" in check8 and "not inside a `PROJECT-SECTION`" in check8
+        assert "follows Check 7's rule" in check8 and "in the transformer's whole scope" in check8
+        assert "**Mirror markers:** either knowledge-dispatch marker" in (_ROOT / "agents" / "neuroloom-transformer.md").read_text()
+        assert "never as a release with no row" in check8 and "its entry point" in check8
+        # Recovery restores the span, never the whole skill (its project sections would be lost).
+        assert "never the whole skill" in check8
+        transformer = (_ROOT / "agents" / "neuroloom-transformer.md").read_text()
+        assert "post-operation audit's (`post-operation-audit.md` Check 8)" in transformer
+
+    def test_block_lines_are_found_by_marker(self) -> None:
+        text = f"intro\n{_DISPATCH_START}\n**Knowledge in every dispatch.** x\n{_DISPATCH_END}\nafter"
+        assert dispatch_block_lines(text) == {2, 3, 4}
+        # Two copies are two ranges; the prose between them is no copy's.
+        twice = f"{text}\n{_DISPATCH_START}\ny\n{_DISPATCH_END}"
+        assert dispatch_block_ranges(twice) == [(2, 4), (6, 8)]
+        # Prose that quotes an owned-section marker opens no section.
+        assert dispatch_block_ranges(f"Wrap it in `<!-- PROJECT-SECTION-START: x -->`.\n{text}") == [(3, 5)]
+        assert 5 not in dispatch_block_lines(twice)
+        assert dispatch_block_lines("no block here") == set()
+        for broken in (f"a\n{_DISPATCH_START}\nb", f"a\n{_DISPATCH_END}\nb", f"{_DISPATCH_START}\n{_DISPATCH_START}\n{_DISPATCH_END}",
+                       f"{text}\nquote `{_DISPATCH_START}` in prose",
+                       f"{text}\nquote MIRROR-END: knowledge-routing.md#knowledge-dispatch --> without its opening",
+                       f"<!-- PROJECT-SECTION-START: x -->\n{_DISPATCH_START}\ny\n{_DISPATCH_END}\n<!-- PROJECT-SECTION-END: x -->",
+                       f"{_DISPATCH_START}\n<!-- BUNDLE-SECTION-START: b -->\n{_DISPATCH_END}\n<!-- BUNDLE-SECTION-END: b -->"):
+            with pytest.raises(AssertionError):
+                dispatch_block_lines(broken)

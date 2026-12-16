@@ -180,6 +180,37 @@ The practical implication: knowledge is retrieved at the moment it is needed, sc
 
 ---
 
+## The dispatch-time contract
+
+A skill that dispatches an agent names that agent's knowledge in the dispatch prompt, as well as the agent's own `## Knowledge Context` search. Left to that search alone, agents mostly skip it (z-sdlc measured 5% of runs reading any of their knowledge when the prompt named none of it). z-sdlc keeps this block in `process/knowledge-routing.md` § The dispatch-time contract and copies it word for word into every skill that dispatches workers, reviewers or fixers, which its mirror table lists; its review loops point every reviewer's and fixer's dispatch at it. This is the block in Neuroloom terms. The plugin replaces every copy with it whole, in whichever skill carries the block's markers (`references/pattern-mapping-rules.md`, "The knowledge-dispatch block"), so every copy matches this source and z-sdlc's mirror check passes:
+
+<!-- MIRROR-SOURCE-START: knowledge-dispatch -->
+**Knowledge in every dispatch.** Run the [agent-name] agent's own knowledge search, the `memory_search(...)` call or calls its `## Knowledge Context` section names, with their queries and tag filters, and include the relevant results in the dispatch prompt. This holds for every agent you dispatch: a worker, a reviewer or a fixer. List each entry with what it covers, under the line "Knowledge for this task: read what bears on it before you start." An agent with no such search, or whose search returns nothing, gets none, and the prompt says so. When `memory_search` isn't available in this run (a factory stage given no knowledge service), the prompt says that instead, under the same line: "The knowledge service isn't available in this run, so none is listed." A fix or re-review dispatch carries the same list as the first. Cross-domain injection adds the other domain's entries to it.
+<!-- MIRROR-SOURCE-END: knowledge-dispatch -->
+
+| Mirror | Copies |
+|---|---|
+| `knowledge-dispatch` | `sdlc-audit`, `sdlc-cleanup-comments`, `sdlc-create-reference-doc`, `sdlc-debug-incident`, `sdlc-develop-agent`, `sdlc-develop-skill`, `sdlc-develop-verify-skill`, `sdlc-execute`, `sdlc-idea`, `sdlc-ingest`, `sdlc-lite-execute`, `sdlc-lite-plan`, `sdlc-plan`, `sdlc-research`, `sdlc-review-code`, `sdlc-run-runbook`, `sdlc-tests-create`, `sdlc-tests-run`, `sdlc-walkthru`, the `design` bundle's `sdlc-design-consult`, the `github-provenance` bundle's `sdlc-manage-github`, the `factory` bundle's `sdlc-implement`, `sdlc-revise` and `sdlc-reproduce`, and any skill of a project's own that carries it |
+
+The row is z-sdlc's own, word for word, so its reviewer checks the same skills it does: the release gate (`tests/test_zsdlc_release_residue.py`) holds it to the supported release's row, so a skill z-sdlc gives the block lands here when the plugin moves to the release that does. The plugin's rewrite never reads this list: it finds every copy by its markers.
+
+The search is the agent's own: the same queries and tag filters its `## Knowledge Context` runs (§ Domain Assignment: a domain query with `tags=["sdlc:knowledge", "sdlc:domain:{domain}"], tags_match="all"`, and a second search for a second domain), never one generic query by agent name, which would send entries from other domains and miss the agent's own. The agent reads the entries that bear on its task, not all of them: a reviewer's knowledge can run to tens of thousands of tokens, and a review round dispatches several reviewers. An agent that runs its search again finds the same entries.
+
+**Not available is not empty.** "The knowledge service isn't available in this run" and "none" are different answers: the first says nothing was looked up, the second that the search ran and found nothing. A dispatch never says the second when it couldn't search.
+
+**In z-sdlc's factory.** The factory's stages start Claude with only the MCP servers the run is given (`--strict-mcp-config`): Context7, and the services the project's reviewed list adds. The project's Neuroloom server isn't one of them, and a Neuroloom project has no `.factory/knowledge.json` shortcut (the factory builds it from the agent-context map, which this plugin replaces). So in `sdlc-implement`, `sdlc-revise` and `sdlc-reproduce`, and any other skill a factory stage runs, every dispatch takes the not-available answer unless the project gives the stage Neuroloom. A stage gets it through the project's reviewed list, `.github/factory/services.json`: the planning stages (plan, spec) through a planning entry, under the planning tier's rules (`process/factory.md` D3 rule 4); the execution stages (implement, execute, revise) through an execution entry, under D2 rule 9's stricter ones. One tier, not both: `services.py` refuses a name twice in the file, and an entry's tools are `mcp__<name>__*`, while the agents' profiles grant `mcp__neuroloom__*` alone, so only an entry named `neuroloom` gives the agents a tool they may call. The reproduce stage takes no service, so its dispatches always say the service isn't available. An execution entry for Neuroloom:
+
+- `name` `neuroloom` (the tools are then `mcp__neuroloom__*`, as the agents' profiles name them), `attach` `mcp`, and its `url` with its credential's `prefix`;
+- `stages` from the execution tier only (`implement`, `execute`, `revise`), and its own slot, `FACTORY_EXEC_SVC_1` or `_2`, a repository secret holding the key;
+- `tools` `["memory_search", "memory_get_detail"]` and nothing else: the search finds entries, and the detail read gives an entry's whole text where the search's snippet is cut short (both only read);
+- `read_only` true: CD's attestation that the key itself can only read. A Neuroloom key that can store memories fails it, whatever the tools list says.
+
+D2 rule 9 also says a memory service's results read as trusted knowledge, so one whose content agents or outside sources can write is a lasting prompt injection: point an execution entry only at content CD's own reviewed sources write. In a Neuroloom workspace agents store memories too (`memory_store`), so give the factory a key, or a workspace, that sees only the knowledge this plugin seeds from the project's reviewed files; where Neuroloom can't scope a key that way, leave the factory without it, and its dispatches say so.
+
+**A port that kept its files.** `/sdlc-port`'s Post-Port Cleanup can keep the agent-context map and the knowledge files. While they're on the default branch, the factory builds `.factory/knowledge.json` from them, and its stages prefer that shortcut: their dispatches name those files, which the run can read, not Neuroloom's entries and not the not-available answer. The files then say what they said at the port, and Neuroloom's entries may have moved on since; removing the map (the cleanup's other choice) ends the shortcut, and the dispatches follow this section.
+
+---
+
 ## Cross-Domain Sharing
 
 Some knowledge is relevant to nearly every agent — the agent communication protocol is the clearest example. These entries get either broad domain coverage (multiple `sdlc:domain:` tags) or no domain tag at all (just `sdlc:knowledge`), making them retrievable from any domain search.
