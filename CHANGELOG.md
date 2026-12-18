@@ -6,6 +6,21 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.8.2] - 2026-12-18
+
+### Changed
+
+- **Supports z-sdlc 4.0.2** (`adapter.json` and `.claude-plugin/plugin.json`). 4.0.2 has no `[contract-change]` entry, and the release gate passes on it unchanged.
+- **`docs/knowledge-routing.md`, the factory's Neuroloom entry, follows z-sdlc 4.0.2's services rules.** 0.8.1 said a project gives Neuroloom to one tier only, since `services.py` refused a name twice in the file, and only with a read-only key, and it cited a rule about memory services that z-sdlc's `process/factory.md` no longer has. From 4.0.2:
+  - a name is unique within its tier, so the planning and execution tiers can each have an entry named `neuroloom`, which the agents' `mcp__neuroloom__*` grants need;
+  - D2 rule 8 lets a project use the key it has, `read_only` `false`, on an MCP entry with a tools list. The agent can call only the listed tools (`memory_search` and `memory_get_detail`, plus `memory_store` when the project wants the factory's agents to save), and the key stays in the server's Authorization header;
+  - the factory stops a stage when the project's own `.claude/settings.json` allows `mcp__neuroloom` whole or a tool the entry leaves out;
+  - triage, reproduce and improve still take no service.
+
+### Upgrading
+
+Install 0.8.2 before migrating a Neuroloom project to z-sdlc 4.0.2. Nothing in an installed project changes: the note is the plugin's own documentation, and a project's `services.json` is its own.
+
 ## [0.8.1] - 2026-12-18
 
 ### Changed

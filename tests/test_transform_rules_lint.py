@@ -1921,7 +1921,7 @@ class TestPortBugFixes070:
         assert "a headless run ends with status `failed`" in lifecycle
         for name in ("adapter.json", ".claude-plugin/plugin.json"):
             data = json.loads((_ROOT / name).read_text())
-            assert data["supported_zsdlc_version"] == "4.0.1", name
+            assert data["supported_zsdlc_version"] == "4.0.2", name
         # z-sdlc reads the zsdlc keys; the pre-rename ones are gone (CD, 2026-11-25).
         adapter = json.loads((_ROOT / "adapter.json").read_text())
         assert not [k for k in adapter if "ccsdlc" in k], adapter
@@ -3567,10 +3567,15 @@ class TestKnowledgeDispatch:
         src = _dispatch_source()
         assert "isn't available in this run" in src and "gets none, and the prompt says so" in src, src
         doc = (_ROOT / "docs" / "knowledge-routing.md").read_text()
-        # What a project configures to give the factory's execution stages Neuroloom, by z-sdlc's own rule.
-        for phrase in ("--strict-mcp-config", "services.json", "D2 rule 9", '`tools` `["memory_search", "memory_get_detail"]`',
-                       "`read_only` true", "reproduce stage takes no service", "A port that kept its files", "One tier, not both"):
+        # What a project configures to give the factory's stages Neuroloom, by z-sdlc's own rules (4.0.2: a name per
+        # tier, and a key that can write on an MCP entry with a tools list).
+        for phrase in ("--strict-mcp-config", "services.json", "D2 rule 9", "D2 rule 8", "one per tier",
+                       '`tools` `["memory_search", "memory_get_detail"]`', "`read_only` `true`", "`read_only` `false`",
+                       "Triage, reproduce and improve take no service", "A port that kept its files"):
             assert phrase in doc, phrase
+        # 4.0.1's limits, gone in 4.0.2: one tier only, a read-only key only.
+        for gone in ("One tier, not both", "refuses a name twice", "fails it, whatever the tools list says"):
+            assert gone not in doc, gone
 
     def test_the_mirror_table_registers_the_copies(self) -> None:
         doc = (_ROOT / "docs" / "knowledge-routing.md").read_text()
