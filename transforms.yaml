@@ -151,6 +151,8 @@ actions:
       Read the agent file name, look up its profile in agent_profiles (default: full).
       Resolve the profile to a tool list from tool_profiles.
       If the tools: line does not already contain these tools, append them.
+      A Neuroloom tool the agent's text names is appended too, but a read_only agent gets only tools in
+      memory_grant_tools that way: its text names memory_store as something it checks for, not a call it makes.
 
   ensure_mcp_tools:
     description: Verify MCP tools are still present after enrichment (may have rewritten the tools line)

@@ -6,6 +6,28 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.8.1] - 2026-12-18
+
+### Changed
+
+- **Supports z-sdlc 4.0.1** (`adapter.json` and `.claude-plugin/plugin.json`). 4.0.1 has no `[contract-change]` entry, but 0.8.0's release gate failed on it: its `sdlc-migrate` §3.4 gained an adapter line and two read bullets the plugin had never reviewed, and Sleeved's migration to 4.0.1 would have met them:
+  - z-sdlc 4.0.1 has §3.4, under the adapter, skip its knowledge-wiring check and skip steps 4 and 5 for every file the adapter took, and notes both on the lines concerned. In a Neuroloom project neither holds: the plugin's exact rows make steps 4 and 5 search memory, and the wiring check still finds work, since an agent's Knowledge Context search filters by domain tag and misses a new domain until it names it (the `→ Suggest:` and gate-rule rows exist for that). Read as written, the section would tell the agent both to skip and to search. Five exact-line rows now make it read one way: §3.4's adapter line (starting `**Adapter delegation:** Under §3.3's condition`) keeps the condition, says the wiring check still runs and steps 4 and 5 search Neuroloom's memory, and names no map, so Check 6 step 4 has nothing to judge; the table's Agent definitions row and step 3's cross-reference lose their "not under the adapter's delegation" and ask whether an agent's search names a newly covered domain; steps 4 and 5's rows take 4.0.1's text and drop `(none the adapter took)` (the knowledge row no longer matched once the parenthetical split its line); and the table's two memory rows drop `(Not for a file the adapter took.)`. Sleeved's 4.0.1 migration found the same seam in its §3.4 merge.
+  The gate also passes with `ZSDLC_DISPATCH_REF=v4.0.1`: the knowledge-dispatch source and the factory's knowledge-record items are unchanged in 4.0.1.
+
+### Fixed
+
+Four gaps Sleeved's migration to z-sdlc 4.0.0 found:
+
+- **The PR template's knowledge-record bullet was on no list.** `templates/pr_description_template.md`'s bullet starting `- **Every software factory PR** (code, plan or spec) also carries a dropdown after its agent record` describes the knowledge files a factory run opened, as the factory's other knowledge-record lines do, and the transformer kept it only with a warning: the scans that found post-operation Check 2 row 9's items read skills and process docs, not templates. It joins row 9 and `pattern-mapping-rules.md` § "The factory's knowledge-record lines", and the release gate pins it, maps `templates/` to `ops/sdlc/templates/`, reads templates at the reviewed contract too, and fails on any line of the release's skills, agents, process docs or templates that cites `§ The knowledge record` outside `factory.md` and isn't a row 9 item.
+- **A read-only agent could be granted a write tool.** Agent tool injection appended every Neuroloom tool an agent's text calls, and z-sdlc's `sdlc-reviewer` and `sdlc-compliance-auditor` name `memory_store(` in their checklists: read literally, the rule gave both `memory_store`. Sleeved's migration didn't grant it. Now an agent whose profile is `read_only` gets only tools in `memory_grant_tools` (which all read) from its text, by its profile and never by judging whether a mention is a call: `adapter-lifecycle.md` § Agent tool injection, `/sdlc-port`'s **Agent tools**, and `transforms.yaml`'s `inject_mcp_tools`.
+- **The transformer's Step 2b halted on a drop the MCP Retention Audit passes.** z-sdlc 4.0.0 replaced `sdlc-review-code`'s `consult [sdlc-root]/knowledge/agent-context-map.yaml` sentence with a pointer to the knowledge-dispatch block, so the `[agent-name] domain-specific patterns` search the rules wrote for it went: 9 calls to 8 outside the block in Sleeved's migration. Step 2b(g) halted on any drop. It now classifies each lost call as the audit does, and the audit's classification gains the case: a call a Pattern Mapping row writes, whose source text upstream's section no longer has, in a file that now carries a paired knowledge-dispatch block, is a legitimate removal. A call that matches no row's output is the project's own, which Step 2b preserves, and losing it is still a regression.
+- **The agent template's "find loaded files unhelpful" kept its file wording.** The contextual `loaded files` row fires only under a knowledge or discipline heading, and the template's bullet is under `## Surfacing Learnings to the SDLC`. An exact-phrase row in the unscoped concept table writes it `find loaded memory entries unhelpful`.
+
+### Upgrading
+
+- **Install 0.8.1 before migrating a Neuroloom project to z-sdlc 4.0.1.** 4.0.1 has no `[contract-change]` entry, so `sdlc-migrate`'s adapter version gate lets 0.8.0 through, and 0.8.0 doesn't know 4.0.1's §3.4 lines.
+- **No restore step.** The fixes reach an installed file only when the transformer rewrites it, which a migration does only for files upstream changed, and among them 4.0.1 changes only `sdlc-migrate`. Agent tool injection runs over every agent on every migration, so the `read_only` fix applies at once. A project migrated to 4.0.0 on 0.8.0 already has the PR template's bullet as upstream wrote it (kept with a warning) and `sdlc-review-code` without the dropped call. The agent template's "find loaded files unhelpful" changes with upstream's next change to the template, or by hand now, as do the agents a project built from it: those are the project's own, and no migration rewrites them (Sleeved has 26).
+
 ## [0.8.0] - 2026-12-16
 
 ### Changed

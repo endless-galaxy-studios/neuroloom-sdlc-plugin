@@ -125,7 +125,7 @@ PROJECT-SECTION blocks are project-specific customizations that `sdlc-migrate` a
    d. Re-inject `PROJECT_BLOCKS` at their original heading positions (same logic as `sdlc-migrate` §2.1 step 4-5: if the heading no longer exists, append at end with a migration warning comment)
    e. Verify: `MCP_COUNT_AFTER >= MCP_COUNT_BEFORE`
    f. Verify: count of `PROJECT-SECTION-START` markers plus `PROJECT-SECTION-REMOVED` lines in output == `PROJECT_SECTION_COUNT_BEFORE` (counted the same way, outside fenced code blocks). If any decrease → **HALT** (report PROJECT-SECTION loss with file, label of lost block, and surrounding heading)
-   g. If MCP count decreases → **HALT** (report MCP loss with file, before/after counts, lost sections)
+   g. If MCP count decreases, classify each lost call as the MCP Retention Audit does (`content-merge-audits.md`, its classification procedure): any **REGRESSION** → **HALT** (report MCP loss with file, before/after counts, lost sections). A drop that is all **LEGITIMATE REMOVAL**, such as a lookup the rules wrote that upstream replaced with the knowledge-dispatch block, is logged as `mcp_removed_upstream` and the file goes on: step e's count is checked this way, never on its own
 
 **Heading fuzzy-match (4 tiers, stop at first hit):**
 1. Exact text match (trimmed whitespace)
@@ -271,7 +271,7 @@ grep -inE '\bmapped files\b|\bspec-relevant files\b|\bloaded files\b|\bCross-Fil
 - Where the term describes upstream's file format mechanism (e.g., sdlc-ingest describing what it consumes)
 - For contextual terms: sections whose heading does NOT contain knowledge/discipline keywords (these may be legitimate references to actual on-disk files)
 
-Check 2b's not-reported list is a reporting rule, not a reason to keep a line: it says which hits post-operation doesn't report, not which lines Pass 1 and Pass 2 may skip. Keep a line only by an exclusion above or a hard exclusion in `pattern-mapping-rules.md`. A line that uses `agent-context-map.yaml` at run time is a post-operation **REGRESSION** (Check 6 step 4) unless that step's closed list names it: in `sdlc-migrate`, §3.4's `→ Suggest:` and gate-rule lines have rewrite rows and must not be kept.
+Check 2b's not-reported list is a reporting rule, not a reason to keep a line: it says which hits post-operation doesn't report, not which lines Pass 1 and Pass 2 may skip. Keep a line only by an exclusion above or a hard exclusion in `pattern-mapping-rules.md`. A line that uses `agent-context-map.yaml` at run time is a post-operation **REGRESSION** (Check 6 step 4) unless that step's closed list names it: in `sdlc-migrate`, §3.4's `→ Suggest:` and gate-rule lines, and from z-sdlc 4.0.1 its adapter line, have rewrite rows and must not be kept.
 
 **Classification:**
 - Hits in non-retention context → **WARN** (not HALT — some may be legitimate in context, but each must be reviewed)

@@ -479,7 +479,7 @@ replaced whole"). Stage 4a counts these files as targets, and Stage 4b lists the
 A reference many agents share (the communication protocol, say) still gets a query naming the agent:
 see the same section's **Shared references across agents**.
 
-**Agent tools.** Give every agent whose text calls a Neuroloom tool (`memory_search`, `memory_store` or another), whichever run of this port transformed it, its profile's tools plus any other Neuroloom tool its text calls,
+**Agent tools.** Give every agent whose text calls a Neuroloom tool (`memory_search`, `memory_store` or another), whichever run of this port transformed it, its profile's tools plus any other Neuroloom tool its text calls (only reading tools for a `read_only` agent),
 as `post-file-write` does on a migration (`${CLAUDE_PLUGIN_ROOT}/references/adapter-lifecycle.md`
 § "Agent tool injection", profiles in `${CLAUDE_PLUGIN_ROOT}/transforms.yaml`). An agent whose
 frontmatter lists only `Read, Glob, Grep, Bash` (z-sdlc's compliance auditor) can't call

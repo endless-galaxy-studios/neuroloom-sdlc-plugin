@@ -80,16 +80,27 @@ _RESIDUE = re.compile(_CHECK2_PATH.pattern + r"|provenance_log|" + _PASS2_TERMS.
 _NOT_INSTALLED = ("skills/sdlc-initialize/",)
 # Lines that look like one but that the rules rewrite, reviewed, with the same hash pin. A line with a
 # path must still land in a family whose rule row exists.
+_MIGRATE_ADAPTER_34 = (("**Adapter delegation:** Under §3.3's condition (the adapter declares a `knowledge-update` phase and"
+                        " the project has no `agent-context-map.yaml`)"), "3f80a7bcc852cf39")
 REVIEWED_REWRITES = [
     # Impact-analysis rows: reads of the parking lots and project knowledge, with "(Not for a file the
     # adapter took.)" added.
     ("skills/sdlc-migrate/SKILL.md", "| Discipline parking lots |", "a4a4642776b7ac34"),
     ("skills/sdlc-migrate/SKILL.md", "| Project knowledge |", "8be218e8e98ea06a"),
+    # z-sdlc 4.0.1: §3.4's steps 4 and 5, the same reads with "(none the adapter took)" added: their exact rows take the
+    # new text and drop the parenthetical, and §3.4's adapter line is rewritten to say the steps search memory.
+    ("skills/sdlc-migrate/SKILL.md", _MIGRATE_ADAPTER_34[0], _MIGRATE_ADAPTER_34[1]),
+    ("skills/sdlc-migrate/SKILL.md", "- Read each `[sdlc-root]/disciplines/*.md` parking lot (none the adapter took)",
+     "a041c192564cdd21"),
+    ("skills/sdlc-migrate/SKILL.md",
+     ("- Read each `[sdlc-root]/knowledge/**/*.yaml` that the project has customized (none the adapter took)"),
+     "421604007293a5f9"),
     # Drift detection's scope, older than contract 0026: earlier migrations have always rewritten its
     # "knowledge YAMLs", and it isn't one of the lines contract 0026 depends on.
     ("skills/sdlc-migrate/SKILL.md", "**Runs in Phase 1** (§1.2a), before the point of no return", "3c26d5d76408b533"),
 ]
-_INSTALLED = {"skills/": ".claude/skills/", "agents/": ".claude/agents/", "process/": "ops/sdlc/process/"}
+_INSTALLED = {"skills/": ".claude/skills/", "agents/": ".claude/agents/", "process/": "ops/sdlc/process/",
+              "templates/": "ops/sdlc/templates/"}
 
 
 def _installed(rel: str) -> str:
@@ -403,6 +414,9 @@ FACTORY_KNOWLEDGE = [
     ("process/factory.md", "- **What CD sees.** A dropdown after the Agent record", "ef726102bd179ec8"),
     ("process/factory.md", "- **How it's recorded.**", "ddaac924602bdcc1"),
     ("process/factory.md", "- **How the writer checks it.**", "ef10a6999a73f0d5"),
+    # 0.8.1: the PR template's note on the same dropdown (Sleeved's v4.0.0 migration kept it with a warning).
+    ("templates/pr_description_template.md",
+     "- **Every software factory PR** (code, plan or spec) also carries a dropdown after its agent record", "4c6bc1519526a433"),
 ]
 
 
@@ -454,6 +468,21 @@ class TestFactoryKnowledgeRecordLines:
     def test_check_2_row_9_names_exactly_these_items(self) -> None:
         assert _row_pairs(_knowledge_row()) == {(_installed(rel), opening) for rel, opening, _h in FACTORY_KNOWLEDGE}
 
+    def test_every_line_that_cites_the_knowledge_record_outside_factory_md_is_an_item(self, release: Path) -> None:
+        # The PR template's bullet cites it and was on no list, so Sleeved's v4.0.0 migration kept it only with a warning:
+        # the scans that found row 9's first items read skills and process docs, not templates.
+        exempt = tuple(f"process/{name}" for name in ("factory.md", "knowledge-routing.md", "sdlc_changelog.md"))
+        loose = []
+        for top in ("skills", "agents", "process", "templates"):
+            for f in sorted((release / top).rglob("*.md")):
+                rel = str(f.relative_to(release))
+                if rel.startswith(exempt + _NOT_INSTALLED) or "/changelog-archive/" in rel:
+                    continue
+                for n, line in enumerate(f.read_text().split("\n"), start=1):
+                    if "§ The knowledge record" in line and not _is_factory_knowledge_line(release, rel, n):
+                        loose.append(f"{rel}:{n}: {line.strip()[:100]}")
+        assert not loose, f"lines citing the knowledge record on no Check 2 row 9 item: {loose}"
+
     def test_no_item_is_also_an_access_control_item(self) -> None:
         assert not {(r, o) for r, o, _h in FACTORY_KNOWLEDGE} & {(r, o) for r, o, _h in FACTORY_ACCESS}
 
@@ -491,7 +520,7 @@ def dispatch_release(request: pytest.FixtureRequest, release: Path, tmp_path_fac
             pytest.fail(f"REQUIRE_ZSDLC_TAG=1, but ~/Projects/cc-sdlc has no {_DISPATCH_REF} (the reviewed dispatch contract)")
         pytest.skip(f"~/Projects/cc-sdlc has no {_DISPATCH_REF}")
     out = tmp_path_factory.mktemp("zsdlc-contract")
-    tar = subprocess.run(["git", "-C", str(_UPSTREAM), "archive", _DISPATCH_REF, "skills", "process", "skeleton/manifest.json"],
+    tar = subprocess.run(["git", "-C", str(_UPSTREAM), "archive", _DISPATCH_REF, "skills", "process", "templates", "skeleton/manifest.json"],
                          capture_output=True, check=True, timeout=60).stdout
     with tarfile.open(fileobj=io.BytesIO(tar)) as t:
         t.extractall(out, filter="data")
@@ -727,10 +756,14 @@ _LOOP_LINE = ("for path in $(grep -E '^\\s+- ' [sdlc-root]/knowledge/agent-conte
 _MAP_ADAPTER_SKIP = ("**Adapter delegation:** If the adapter declares a `knowledge-update` phase and the project has no `agent-context-map.yaml`", "c8eb53d09c7e63bc")
 _RECOVERY_LINE = "3. Manually re-apply project customizations from the backup"
 _RECOVERY_SHA = "d0195705507fe214"
-# §3.4's two lines that would have an agent edit the map: pattern-mapping-rules.md rewrites each by exact line.
+# §3.4's two lines that would have an agent edit the map: pattern-mapping-rules.md rewrites each by exact line. And from
+# z-sdlc 4.0.1, §3.4's adapter line, whose "skip steps 4 and 5" would contradict the rows that make those steps search
+# Neuroloom's memory: its replacement says they do, and names no map. Seven lines start `**Adapter delegation:**`, so the
+# opening runs to the condition.
 MAP_LINES_REWRITTEN = [
     ("→ Suggest: add to agent-context-map.yaml", "8863b9a287ad2125"),
     ("- Agent knowledge wiring → edit `agent-context-map.yaml`", "11c3852a0c84a9df"),
+    _MIGRATE_ADAPTER_34,
 ]
 
 
@@ -1789,3 +1822,59 @@ class TestPortChecksAgreeWithTheKeptSdlcMigrateLines:
 
 def _flat_text(text: str) -> str:
     return " ".join(text.split())
+
+
+class TestAgentTemplateLoadedFiles:
+    """0.8.1: the agent template's Surfacing Learnings bullet says agents may "find loaded files unhelpful". No knowledge
+    heading encloses it, so the contextual `loaded files` row never fired, and every agent built from the template kept
+    the file wording (Sleeved's migration to v4.0.0). An exact-phrase row in the unscoped table rewrites it."""
+
+    def test_the_phrase_is_upstreams_and_the_rules_rewrite_it(self, release: Path) -> None:
+        text = (release / "templates" / "agent-template.md").read_text()
+        line = next(ln for ln in text.split("\n") if "loaded files" in ln)
+        assert line.startswith("- **Include a `knowledge_feedback` section in your handoff**") and text.count("loaded files") == 1
+        heading = [ln for ln in text[: text.index(line)].split("\n") if ln.startswith("#")][-1]
+        assert not any(k in heading for k in ("Knowledge", "Discipline", "Parking Lot", "Contradiction", "Staleness")), heading
+        rules = (_ROOT / "references" / "pattern-mapping-rules.md").read_text()
+        unscoped = rules.split("**Contextual file→entry substitutions", 1)[0]
+        assert "| `find loaded files unhelpful` (" in unscoped and "| `find loaded memory entries unhelpful` |" in unscoped
+
+
+class TestMigrate34UnderTheAdapter:
+    """z-sdlc 4.0.1 has §3.4 skip steps 4 and 5 for every file the adapter took, but in a Neuroloom project the plugin's
+    rows make those steps search memory (Sleeved's 4.0.0 install did). Each of the three lines has its exact row, and the
+    adapter line's replacement says the steps search memory, so the section reads one way."""
+
+    @staticmethod
+    def _plain(text: str) -> str:
+        return " ".join(text.replace("`", "").replace("\\", "").split())
+
+    def test_each_line_has_its_exact_row(self, release: Path) -> None:
+        rules = self._plain((_ROOT / "references" / "pattern-mapping-rules.md").read_text())
+        for opening in (_MIGRATE_ADAPTER_34[0], "| Agent definitions |",
+                        "- Cross-reference against newly added knowledge files",
+                        "- Read each `[sdlc-root]/disciplines/*.md` parking lot (none the adapter took)",
+                        "- Read each `[sdlc-root]/knowledge/**/*.yaml` that the project has customized (none the adapter took)"):
+            _n, line = _one_line(release, _MIGRATE, opening)
+            text = self._plain(line).removeprefix("- ")
+            if text.startswith("Read each"):  # the rows name the parenthetical apart from the line it follows
+                assert self._plain(text.replace(" (none the adapter took)", "")) in rules, text
+                assert "the same with (none the adapter took) after" in rules
+            else:
+                assert text in rules, text
+
+    def test_the_adapter_lines_replacement_says_the_steps_search_memory(self) -> None:
+        rules = (_ROOT / "references" / "pattern-mapping-rules.md").read_text()
+        row = next(ln for ln in rules.split("\n") if ln.startswith("| ``**Adapter delegation:** Under §3.3's condition"))
+        replacement = re.findall(r"``(.+?)``", row)[-1]
+        assert "Steps 4 and 5 search Neuroloom's memory" in replacement and "Skip steps 4 and 5" not in replacement
+        # The plugin's searches filter by domain tag (docs/knowledge-routing.md § Domain Assignment): a new domain is found
+        # only once an agent's search names it, which the wiring check and its two rewrite rows are for.
+        assert "The knowledge-wiring check (the table's Agent definitions row, step 3's cross-reference) still runs" in replacement
+        assert "agent-context-map" not in replacement.lower()  # so Check 6 step 4 has nothing to judge
+        for row in [ln for ln in rules.split("\n") if ln.startswith(("| ``| Agent definitions |", "| ``- Cross-reference against"))]:
+            replaced = re.findall(r"``(.+?)``", row)[-1]  # a row's last code span is its replacement
+            assert "Knowledge Context` search doesn't name" in replaced and "adapter's delegation" not in replaced, row[:80]
+        assert ("rows (z-sdlc 4.0.1 on) drop their closing `(Not for a file the adapter took.)` when the table-cell rows "
+                "rewrite their path cells") in " ".join(rules.split())
+

@@ -1921,7 +1921,7 @@ class TestPortBugFixes070:
         assert "a headless run ends with status `failed`" in lifecycle
         for name in ("adapter.json", ".claude-plugin/plugin.json"):
             data = json.loads((_ROOT / name).read_text())
-            assert data["supported_zsdlc_version"] == "4.0.0", name
+            assert data["supported_zsdlc_version"] == "4.0.1", name
         # z-sdlc reads the zsdlc keys; the pre-rename ones are gone (CD, 2026-11-25).
         adapter = json.loads((_ROOT / "adapter.json").read_text())
         assert not [k for k in adapter if "ccsdlc" in k], adapter
@@ -2006,6 +2006,34 @@ class TestPortBugFixes070:
         assert "Agents get every Neuroloom tool their text or memory calls" not in (_ROOT / "CHANGELOG.md").read_text()
         for text in (self._lifecycle(), self._ref("agent-memory-remap.md")):
             assert "`transforms.yaml` → `memory_grant_tools`" in text
+
+    def test_a_lookup_upstream_replaced_with_the_dispatch_block_is_a_legitimate_removal(self) -> None:
+        # 0.8.1: z-sdlc 4.0.0 replaced sdlc-review-code's map consult with a pointer to the knowledge-dispatch block, and
+        # Sleeved's migration went from 9 calls to 8 (outside the block). Step 2b(g) halted on any drop, the audit didn't.
+        audit = _flat((_ROOT / "references" / "content-merge-audits.md").read_text())
+        assert "**REGRESSION** — the preservation gate failed to preserve this section — unless the next case holds" in audit
+        assert ("the upstream section no longer has the text that row rewrites, and the file now carries a paired "
+                "knowledge-dispatch block: **LEGITIMATE REMOVAL**") in audit
+        assert "A call that matches no row's output is the project's own, which Step 2b preserves: losing it is a **REGRESSION**" in audit
+        # The call that went is a row's output, so the case applies to it and only to calls like it.
+        assert ('| `consult [sdlc-root]/knowledge/agent-context-map.yaml` | `memory_search(query="[agent-name] domain-specific '
+                'patterns", tags=["sdlc:knowledge"])` |') in (_ROOT / "references" / "pattern-mapping-rules.md").read_text()
+        step = _flat((_ROOT / "agents" / "neuroloom-transformer.md").read_text())
+        assert "g. If MCP count decreases → **HALT**" not in step
+        assert "classify each lost call as the MCP Retention Audit does" in step and "never on its own" in step
+
+    def test_a_read_only_agents_text_never_grants_it_a_write_tool(self) -> None:
+        # 0.8.1: z-sdlc's reviewer and compliance auditor name `memory_store(` in their checklists, and a literal reading
+        # of "the tools its text calls" would have granted it to two read_only agents (Sleeved's v4.0.0 migration didn't).
+        config = yaml.safe_load((_ROOT / "transforms.yaml").read_text())
+        read_only = config["tool_profiles"]["read_only"]["tools"]
+        assert "mcp__neuroloom__memory_store" not in read_only
+        assert config["agent_profiles"]["sdlc-reviewer"] == config["agent_profiles"]["sdlc-compliance-auditor"] == "read_only"
+        rule = _flat(self._lifecycle())
+        assert ("A `read_only` agent's text grants it only tools in `memory_grant_tools`, which all read" in rule
+                and "never by reading whether a mention is a call" in rule)
+        assert "only reading tools for a `read_only` agent" in _flat((_ROOT / "skills" / "sdlc-port" / "SKILL.md").read_text())
+        assert "a read_only agent gets only tools in memory_grant_tools" in _flat(config["actions"]["inject_mcp_tools"]["behavior"])
 
     def test_no_file_names_a_home_directory(self) -> None:
         # Real-tree checks once hard-coded one developer's home path; the plugin ships these files.
