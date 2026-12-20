@@ -6,6 +6,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.8.3] - 2026-12-19
+
+### Changed
+
+- **Supports z-sdlc 4.1.0** (`adapter.json` and `.claude-plugin/plugin.json`). 4.1.0 has no `[contract-change]` entry.
+- **`docs/knowledge-routing.md`, the factory's Neuroloom entry, follows z-sdlc 4.1.0: one entry and one secret for both tiers.** 0.8.2 said a project gives each tier its own `neuroloom` entry, with the same key in two secrets (`FACTORY_SVC_n` and `FACTORY_EXEC_SVC_n`). From 4.1.0 an entry's stages may span both tiers: one `neuroloom` entry lists the planning and execution stages that get Neuroloom, in an execution slot (`FACTORY_EXEC_SVC_1` to `_4`). Two entries under the name, one per tier, are for tiers that need different keys.
+
+### Upgrading
+
+Install 0.8.3 before migrating a Neuroloom project to z-sdlc 4.1.0. Nothing in an installed project changes: a project with a `neuroloom` entry in each tier for the same key can fold them into one entry in its execution slot and delete the planning secret, or keep both.
+
 ## [0.8.2] - 2026-12-18
 
 ### Changed

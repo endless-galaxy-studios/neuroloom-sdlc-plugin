@@ -1921,7 +1921,7 @@ class TestPortBugFixes070:
         assert "a headless run ends with status `failed`" in lifecycle
         for name in ("adapter.json", ".claude-plugin/plugin.json"):
             data = json.loads((_ROOT / name).read_text())
-            assert data["supported_zsdlc_version"] == "4.0.2", name
+            assert data["supported_zsdlc_version"] == "4.1.0", name
         # z-sdlc reads the zsdlc keys; the pre-rename ones are gone (CD, 2026-11-25).
         adapter = json.loads((_ROOT / "adapter.json").read_text())
         assert not [k for k in adapter if "ccsdlc" in k], adapter
