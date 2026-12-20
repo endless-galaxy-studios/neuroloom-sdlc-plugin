@@ -203,7 +203,8 @@ The search is the agent's own: the same queries and tag filters its `## Knowledg
 - `name` `neuroloom`, `attach` `mcp`, and its `url` with its credential's `prefix`;
 - `stages`, the ones that get Neuroloom, and a slot for them: an entry with any execution stage takes `FACTORY_EXEC_SVC_1` to `_4` (repository secrets), and an entry with only planning stages takes `FACTORY_SVC_1` to `_4` (the planning environment's secrets);
 - `tools` `["memory_search", "memory_get_detail"]`: the search finds entries, and the detail read gives an entry's whole text where the search's snippet is cut short. Add `memory_store` when the project wants the factory's agents to save what they learn. The agent can call only the listed tools;
-- `read_only` `true` when the key can only read, and `read_only` `false` for a key that can store memories: from z-sdlc 4.0.2, D2 rule 8 lets a project use the key it has, on an MCP entry with a tools list, and the key stays in the server's Authorization header, out of the sandbox.
+- `read_only` `true` when the key can only read, and `read_only` `false` for a key that can store memories: from z-sdlc 4.0.2, D2 rule 8 lets a project use the key it has, on an MCP entry with a tools list, and the key stays in the server's Authorization header, out of the sandbox;
+- `knowledge` `true`, from z-sdlc 4.1.0: the entry is the project's knowledge layer, so the factory's knowledge record counts each agent's calls to its listed tools (and the orchestrator's, which searches before it dispatches). Without it, a Neuroloom project's record counts only knowledge files, which it has none of, and every run reads as zeros. At most one entry a stage says it; with an entry per tier, each says it.
 
 The project's own `.claude/settings.json` mustn't allow `mcp__neuroloom` whole, or a Neuroloom tool the entry leaves out: the factory stops the stage when it does (D2 rule 9).
 

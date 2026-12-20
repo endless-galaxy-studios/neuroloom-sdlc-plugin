@@ -6,6 +6,18 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.8.4] - 2026-12-20
+
+### Changed
+
+- **Still supports z-sdlc 4.1.0** (`adapter.json` and `.claude-plugin/plugin.json`), which was re-cut on 2026-12-20 to ship the factory's count of calls to a knowledge service. The re-cut adds no `[contract-change]` entry, the paragraphs of `process/factory.md` and the PR template this plugin already kept word for word are unchanged, and the release gate passes on it with the two lines below.
+- **`docs/knowledge-routing.md`, the factory's Neuroloom entry, says `knowledge` `true`** (z-sdlc 4.1.0). The factory's knowledge record counted only knowledge files, which a Neuroloom project has none of, so its PRs read as zeros even when the run searched Neuroloom. With the flag, the record counts each agent's calls to the entry's listed tools, and the orchestrator's: a project's plan run that read as "opened 0" for every agent shows its 7 searches and 1 store by the orchestrator, and 2 entry reads by the agent that made them.
+- **Two of z-sdlc 4.1.0's factory lines are kept as z-sdlc wrote them** (post-operation Check 2 rows 8 and 9, `references/pattern-mapping-rules.md`). The re-cut's D3 rule 4 says an adapter's memory store holds the knowledge in place of `ops/sdlc/knowledge/`, and its knowledge-record bullet on a project whose knowledge is in a service says what the dropdown shows when there's no knowledge file and no map. Both describe a Neuroloom project as written, and neither was on a list, so 0.8.3 would rewrite them into memory wording that isn't true; the release gate failed on both.
+
+### Upgrading
+
+Install 0.8.4, not 0.8.3, before migrating a Neuroloom project to z-sdlc 4.1.0, then add `"knowledge": true` to the project's `neuroloom` entry (each one, with an entry per tier).
+
 ## [0.8.3] - 2026-12-19
 
 ### Changed

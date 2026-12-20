@@ -276,6 +276,9 @@ FACTORY_ACCESS = [
     ("process/factory.md", "- **Owner-less lines, after the owned ones,**", "c970aa9af1ef01eb"),
     ("process/factory.md", "- **Then owned again, after the owner-less lines**", "4d030a3cf0a7e55c"),
     ("process/factory.md", "- **The other knowledge YAMLs are agent-writable on purpose**", "9de3596be6b0f73f"),
+    # 0.8.4: D3 rule 4 (z-sdlc 4.1.0) says an adapter's memory store holds the knowledge in place of ops/sdlc/knowledge/,
+    # beside the services list CODEOWNERS owns: true as written in a Neuroloom project.
+    ("process/factory.md", "4. **Services come from a reviewed list.**", "8a48f585d8e18d2a"),
     ("process/factory-runbook.md", "| E2 |", "5813b9695f452ea7"),
     ("skills/sdlc-audit/SKILL.md", "- `hygiene`: SDLC hygiene an agent may write", "e793ecd02d8a9663"),
 ]
@@ -414,10 +417,14 @@ FACTORY_KNOWLEDGE = [
     ("process/factory.md", "- **What CD sees.** A dropdown after the Agent record", "ef726102bd179ec8"),
     ("process/factory.md", "- **How it's recorded.**", "ddaac924602bdcc1"),
     ("process/factory.md", "- **How the writer checks it.**", "ef10a6999a73f0d5"),
+    # 0.8.4: the count of calls to a knowledge service (z-sdlc 4.1.0), which is a Neuroloom project's own case.
+    ("process/factory.md", "- **A project whose knowledge is in a service**", "918ab4cf10e65666"),
     # 0.8.1: the PR template's note on the same dropdown (Sleeved's v4.0.0 migration kept it with a warning).
     ("templates/pr_description_template.md",
      "- **Every software factory PR** (code, plan or spec) also carries a dropdown after its agent record", "4c6bc1519526a433"),
 ]
+# Items upstream added after the reviewed contract: absent there, and checked by their sha at the supported tag.
+_KNOWLEDGE_AFTER_CONTRACT = {"- **A project whose knowledge is in a service**"}
 
 
 def _knowledge_item(release: Path, rel: str, opening: str) -> tuple[int, int, str] | None:
@@ -455,13 +462,15 @@ class TestFactoryKnowledgeRecordLines:
     """z-sdlc 4.0.0's factory names the knowledge files its runs open and the map's shortcut, `.factory/knowledge.json`.
     Those lines describe files on disk, so the plugin keeps them as upstream wrote them (Check 2 row 9)."""
 
-    def test_each_item_is_the_reviewed_text(self, dispatch_release: Path) -> None:
-        release = dispatch_release
+    def test_each_item_is_the_reviewed_text(self, dispatch_release: Path, release: Path) -> None:
+        supported, release = release, dispatch_release
         if _dispatch_source(release) is None:
             assert all(_knowledge_item(release, r, o) is None for r, o, _h in FACTORY_KNOWLEDGE)
             pytest.skip(f"{_TAG} predates the factory's knowledge record")
         for rel, opening, sha in FACTORY_KNOWLEDGE:
             item = _knowledge_item(release, rel, opening)
+            if item is None and release != supported and opening in _KNOWLEDGE_AFTER_CONTRACT:
+                continue
             assert item, f"{rel}: no item starts {opening!r}: revisit Check 2 row 9"
             assert _sha(item[2]) == sha, f"{rel} item {opening!r} changed upstream ({_sha(item[2])}): re-review it"
 
