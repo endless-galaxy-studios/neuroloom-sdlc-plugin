@@ -261,18 +261,18 @@ class TestContract0026FilePresenceLines:
 
 # The factory's access-control lines: they name the discipline and knowledge files a factory agent may commit, which
 # the project's CODEOWNERS leaves without an owner and implement_guard.py's check_commits then lets through (it refuses
-# what CODEOWNERS owns and GOVERNING_KNOWLEDGE), plus the two lines that act on that grant in words a row rewrites
+# the factory's own files and GOVERNING_KNOWLEDGE), plus the two lines that act on that grant in words a row rewrites
 # (sdlc-revise's hygiene paragraph, sdlc-audit's `hygiene` route). Post-operation Check 2 row 8 keeps them; (upstream
 # path, opening words, sha16 of the whole item at the supported tag). An item runs from its opening line through every
 # following line indented deeper than it, so factory.md's wrapped CODEOWNERS items are pinned with their continuation
 # and nested lines.
 FACTORY_ACCESS = [
-    ("skills/sdlc-implement/SKILL.md", "- **Off-limits paths:**", "2de24054877a3f63"),
-    ("skills/sdlc-revise/SKILL.md", "- **Off-limits paths:**", "2de24054877a3f63"),
-    ("skills/sdlc-reproduce/SKILL.md", "- **Off-limits paths:**", "2de24054877a3f63"),
+    ("skills/sdlc-implement/SKILL.md", "- **Off-limits paths:**", "a81f9b279ddfdda7"),
+    ("skills/sdlc-revise/SKILL.md", "- **Off-limits paths:**", "a81f9b279ddfdda7"),
+    ("skills/sdlc-reproduce/SKILL.md", "- **Off-limits paths:**", "a81f9b279ddfdda7"),
     ("skills/sdlc-revise/SKILL.md", "SDLC hygiene is part of the work:", "a23aa7363a8ac321"),
     ("process/factory.md", "- CODEOWNERS on", "6d7f93b6f406eb79"),
-    ("process/factory.md", "- **Off-limits paths:**", "2de24054877a3f63"),
+    ("process/factory.md", "- **Off-limits paths:**", "a81f9b279ddfdda7"),
     ("process/factory.md", "- **Owner-less lines, after the owned ones,**", "c970aa9af1ef01eb"),
     ("process/factory.md", "- **Then owned again, after the owner-less lines**", "4d030a3cf0a7e55c"),
     ("process/factory.md", "- **The other knowledge YAMLs are agent-writable on purpose**", "9de3596be6b0f73f"),
@@ -415,10 +415,11 @@ FACTORY_KNOWLEDGE = [
     ("process/factory.md", "- **Knowledge for dispatches:**", "99ed39705369a61c"),
     ("process/factory.md", "Every agent the factory dispatches is meant to read the knowledge its map gives it", "c0f1ad2e7a803fdf"),
     ("process/factory.md", "- **What CD sees.** A dropdown after the Agent record", "ef726102bd179ec8"),
-    ("process/factory.md", "- **How it's recorded.**", "ddaac924602bdcc1"),
-    ("process/factory.md", "- **How the writer checks it.**", "ef10a6999a73f0d5"),
+    # 0.8.5: z-sdlc 5.0.0's knowledge-call details reword these two; the reviewed contract keeps the first text.
+    ("process/factory.md", "- **How it's recorded.**", ("ddaac924602bdcc1", "304edca2a82553f4")),
+    ("process/factory.md", "- **How the writer checks it.**", ("ef10a6999a73f0d5", "ee9482bbe7472143")),
     # 0.8.4: the count of calls to a knowledge service (z-sdlc 4.1.0), which is a Neuroloom project's own case.
-    ("process/factory.md", "- **A project whose knowledge is in a service**", "918ab4cf10e65666"),
+    ("process/factory.md", "- **A project whose knowledge is in a service**", "e1f862cf2118979c"),
     # 0.8.1: the PR template's note on the same dropdown (Sleeved's v4.0.0 migration kept it with a warning).
     ("templates/pr_description_template.md",
      "- **Every software factory PR** (code, plan or spec) also carries a dropdown after its agent record", "4c6bc1519526a433"),
@@ -472,7 +473,9 @@ class TestFactoryKnowledgeRecordLines:
             if item is None and release != supported and opening in _KNOWLEDGE_AFTER_CONTRACT:
                 continue
             assert item, f"{rel}: no item starts {opening!r}: revisit Check 2 row 9"
-            assert _sha(item[2]) == sha, f"{rel} item {opening!r} changed upstream ({_sha(item[2])}): re-review it"
+            # A pin is one reviewed text, or the texts reviewed at the contract and at the supported tag.
+            assert _sha(item[2]) in (sha if isinstance(sha, tuple) else (sha,)), \
+                f"{rel} item {opening!r} changed upstream ({_sha(item[2])}): re-review it"
 
     def test_check_2_row_9_names_exactly_these_items(self) -> None:
         assert _row_pairs(_knowledge_row()) == {(_installed(rel), opening) for rel, opening, _h in FACTORY_KNOWLEDGE}
@@ -691,7 +694,7 @@ class TestFactoryAccessControlLines074:
         # Matched by opening words at run time, so a read added upstream must void it, as row 6's does.
         assert "it is not exempt but a **REGRESSION**" in row
         assert "/implement_guard.py`" in row and "/test_codeowners.py`" in row
-        # check_commits refuses what CODEOWNERS owns and GOVERNING_KNOWLEDGE; SDLC_HYGIENE only labels the PR.
+        # check_commits refuses the factory's own files and GOVERNING_KNOWLEDGE; SDLC_HYGIENE only labels the PR.
         assert "`check_commits`" in row and "`GOVERNING_KNOWLEDGE`" in row and "`SDLC_HYGIENE`" not in row
         assert "the one instruction" not in row
         assert "indented deeper" in row  # the extent rule for the wrapped items
@@ -1207,8 +1210,15 @@ class TestInlineConditionalScan:
             for n, line in enumerate(f.read_text().split("\n"), start=1):
                 if any(p in line for p in patterns):
                     hits.append((rel, line.strip()))
-        assert hits and all(rel == "agents/sdlc-compliance-auditor.md" for rel, _ in hits), hits
-        # Check 3's exemption: a list item that opens with the pattern in backticks.
+        if not hits:
+            # After 4.1.0 the auditor's detector list greps patterns that name no adapter, so nothing
+            # upstream matches Check 3 and its exemption has nothing to cover. The list must still be there.
+            auditor = (release / "agents/sdlc-compliance-auditor.md").read_text()
+            for item in ("- `\\([A-Z][A-Za-z-]* projects:`", "- `\\(skip for [A-Z]`", "- `\\([A-Z][A-Za-z-]* projects use`"):
+                assert item in auditor, item
+            return
+        assert all(rel == "agents/sdlc-compliance-auditor.md" for rel, _ in hits), hits
+        # Check 3's exemption (4.1.0 and earlier): a list item that opens with the pattern in backticks.
         assert all(re.match(r"- `\((Neuroloom projects:|skip for Neuroloom|Neuroloom projects use)`( — |$)", ln) for _, ln in hits), hits
         assert len(hits) == 3
 

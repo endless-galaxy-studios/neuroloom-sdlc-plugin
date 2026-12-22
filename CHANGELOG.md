@@ -6,6 +6,18 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.8.5] - 2026-12-22
+
+### Changed
+
+- **Supports z-sdlc 5.0.0** (`adapter.json` and `.claude-plugin/plugin.json`). 5.0.0 is major for the factory bundle's contract change 0039 (the publish guard no longer refuses lockfiles, the fixtures job is retired), not for the phrasing contract: the release gate passes on it with the re-reviewed items below.
+- **The factory's re-reviewed lines** (post-operation Check 2 rows 8 and 9, `tests/test_zsdlc_release_residue.py`). The `Off-limits paths` bullet (four copies) now says the publish guard refuses only the factory's own files and agent configuration, and everything else, lockfiles included, reaches the draft: still files, so still kept as written. Row 8's explanation and `references/pattern-mapping-rules.md` say what the guard refuses from 5.0.0. Three knowledge-record items changed with z-sdlc's knowledge-call details (each call listed with its parameters and its result in short); they still describe the record as it is, so they're kept as written, and the two the reviewed contract also has accept either text.
+- **Ready for z-sdlc's compliance-auditor change after 4.1.0** (post-operation Check 3, `references/post-operation-audit.md`). z-sdlc no longer names any of the organization's projects, so from its next release `sdlc-compliance-auditor`'s detector list for inline adapter conditionals greps patterns that name no adapter (`` `\([A-Z][A-Za-z-]* projects:` `` and two like it) instead of quoting `(Neuroloom projects:` and its two siblings. Check 3's scan then finds nothing upstream, and its exemption for the auditor's three items says it covers 4.1.0 and earlier. `tests/test_zsdlc_release_residue.py` accepts either shape: the three quoted items, or none with the new patterns present. Nothing in an installed project changes.
+
+### Upgrading
+
+Install 0.8.5 before migrating a Neuroloom project to z-sdlc 5.0.0. The migration lists z-sdlc's contract change 0039 for CD: a project whose `.github/factory/tests/test_codeowners.py` lists a lockfile among the refused paths moves it to the paths that reach a draft, the retired `fixtures` block and `smoke.host_probes` come out of `factory.json`, and smoke runs once the migration merges.
+
 ## [0.8.4] - 2026-12-20
 
 ### Changed
